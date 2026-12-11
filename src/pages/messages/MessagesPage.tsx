@@ -1,24 +1,41 @@
 import { useCallback, useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import searchIcon from '@/assets/messages/search.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { STUDENT } from '@/pages/student/data'
+import { useMenteeMe } from '@/pages/student/useMenteeMe'
+import { ApiError, getSession } from '@/shared/api/backend'
+import { isBackendId } from '@/shared/api/catalogs'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
 import { ComplaintModal, MeetingModal, type Meeting } from './ChatModals'
 import { ChatAvatar, ChatView } from './ChatView'
 import { CHATS, lastMessage, type Chat, type ChatFile } from './messagesData'
 import styles from './Messages.module.css'
+import { useBackendChats } from './useBackendChats'
 
 const now = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
 
 // Сообщения
 export function MessagesPage() {
-  const [chats, setChats] = useState(CHATS)
-  const [activeId, setActiveId] = useState<string | null>(CHATS[0]?.id ?? null)
+  const me = useMenteeMe()
+  // Страница общая: ментор видит свою роль в шапке
+  const isMentor = getSession()?.account.roles.includes('mentor') ?? false
+  // ?mentor=<id> — пришли по кнопке «Написать» у наставника
+  const [params] = useSearchParams()
+  const mentorParam = params.get('mentor')
+  const backend = useBackendChats(mentorParam && isBackendId(mentorParam) ? mentorParam : null)
+  const [demoChats, setChats] = useState(CHATS)
+  // Удалённые чаты бэкенда просто скрываем на странице
+  const [hidden, setHidden] = useState<string[]>([])
+  const chats = (backend.chats ?? demoChats).filter((chat) => !hidden.includes(chat.id))
+  // undefined — чат ещё не выбирали, null — выбранный чат удалили
+  const [chosenId, setActiveId] = useState<string | null | undefined>(undefined)
+  const activeId = chosenId === undefined ? (backend.openId ?? chats[0]?.id ?? null) : chosenId
   // На телефоне список и переписка показываются по очереди
-  const [mobileChatOpen, setMobileChatOpen] = useState(false)
+  const [chatOpenState, setMobileChatOpen] = useState(false)
+  // Пришли по «Написать» — на телефоне сразу показываем переписку
+  const mobileChatOpen = chatOpenState || (chosenId === undefined && backend.openId !== null)
   const [query, setQuery] = useState('')
   const [toast, setToast] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'meeting' | 'complaint' | null>(null)
@@ -39,6 +56,11 @@ export function MessagesPage() {
 
   const send = (text: string, file?: ChatFile) => {
     if (!active) return
+    if (backend.chats) {
+      // Файлы бэкенд пока не принимает — отправляем текст или имя файла
+      backend.send(active.id, text || file?.name || '').catch(() => setToast('Не получилось отправить сообщение'))
+      return
+    }
     updateChat(active.id, (chat) => ({
       ...chat,
       messages: [
@@ -51,6 +73,20 @@ export function MessagesPage() {
   // Назначенная встреча появляется в переписке отдельной карточкой
   const schedule = (meeting: Meeting) => {
     if (!active) return
+    if (backend.chats) {
+      setDialog(null)
+      backend
+        .schedule(active.id, meeting)
+        .then(() => setToast('Встреча назначена'))
+        .catch((error: Error) => {
+          if (error.message === 'Нет пары') return setToast('Встречу можно назначить, когда наставник примет заявку')
+          // Бэкенд разрешает встречи только в часы из расписания обоих
+          if (error instanceof ApiError && error.code === 'schedule_conflict')
+            return setToast('Это время недоступно: выберите часы из расписания наставника')
+          setToast('Не получилось назначить встречу')
+        })
+      return
+    }
     const day = new Date(`${meeting.date}T00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
     updateChat(active.id, (chat) => ({
       ...chat,
@@ -75,7 +111,7 @@ export function MessagesPage() {
 
   const remove = () => {
     if (!active) return
-    setChats((list) => list.filter((chat) => chat.id !== active.id))
+    setHidden((list) => [...list, active.id])
     setActiveId(null)
     setMobileChatOpen(false)
     setToast('Чат удалён')
@@ -83,7 +119,12 @@ export function MessagesPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <UserHeader
+        name={me.shortName}
+        roleLabel={isMentor ? 'ментор' : 'менти'}
+        avatar={me.avatar}
+        profilePath={isMentor ? '/mentor/profile' : '/student/profile'}
+      />
       <main className={styles.main}>
         <h1 className={styles.title}>Сообщения</h1>
         <div className={[styles.layout, mobileChatOpen && active && styles.chatOpen].filter(Boolean).join(' ')}>
@@ -144,7 +185,10 @@ export function MessagesPage() {
               onDelete={remove}
               onSchedule={() => setDialog('meeting')}
               onComplain={() => setDialog('complaint')}
-              onBack={() => setMobileChatOpen(false)}
+              onBack={() => {
+                setActiveId(activeId)
+                setMobileChatOpen(false)
+              }}
             />
           ) : (
             <section className={styles.empty}>
