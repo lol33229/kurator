@@ -386,3 +386,12 @@
     flex: 1;
   }
 }
+
+/* Ошибка сохранения анкеты на бэкенде */
+.submitError {
+  margin-top: 12px;
+  color: #e0232e;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: right;
+}

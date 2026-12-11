@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useCatalogOptions } from '@/shared/api/catalogs'
 import { Dropdown } from '@/shared/ui/Dropdown/Dropdown'
 import { TextArea } from '@/shared/ui/TextField/TextArea'
 import { DEADLINE_OPTIONS } from './options'
@@ -31,6 +32,8 @@ type GoalStepProps = {
 }
 
 export function GoalStep({ values, onChange, onBack, onNext }: GoalStepProps) {
+  // Списки из справочников бэкенда, без входа — локальные
+  const deadlineOptions = useCatalogOptions('goal-deadlines', DEADLINE_OPTIONS)
   const [submitted, setSubmitted] = useState(false)
   const errors = submitted ? validate(values) : {}
 
@@ -60,7 +63,7 @@ export function GoalStep({ values, onChange, onBack, onNext }: GoalStepProps) {
           className={styles.field}
           label="Срок достижения цели"
           placeholder="Выберите срок"
-          options={DEADLINE_OPTIONS}
+          options={deadlineOptions}
           required
           value={values.deadline}
           onChange={(deadline) => onChange({ ...values, deadline })}

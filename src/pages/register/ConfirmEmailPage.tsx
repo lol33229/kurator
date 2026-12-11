@@ -1,13 +1,22 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { LandingWithModal } from '@/pages/landing/LandingWithModal'
+import { ApiError, BackendUnavailable, confirmRegistration, login, resendCode } from '@/shared/api/backend'
 import formStyles from '@/shared/ui/AuthForm/AuthForm.module.css'
 import styles from './ConfirmEmail.module.css'
+import { takeSignup } from './pendingSignup'
 
 const CODE_LENGTH = 6
 const RESEND_DELAY = 30
-// Пока нет API: верным считается этот код
+// Без бэкенда (демо) верным считается этот код
 const DEMO_CODE = '123456'
+
+function confirmError(error: unknown) {
+  if (error instanceof ApiError && error.status === 429) return 'Слишком много попыток. Подождите немного'
+  if (error instanceof ApiError && (error.status === 404 || error.status === 410)) return 'Код устарел — запросите новый'
+  if (error instanceof ApiError) return 'Неверный код'
+  return 'Не получилось проверить код. Попробуйте ещё раз'
+}
 
 function secondsLabel(seconds: number) {
   const lastTwo = seconds % 100
@@ -26,7 +35,11 @@ export function ConfirmEmailPage() {
   const [code, setCode] = useState('')
   const [error, setError] = useState<string>()
   const [secondsLeft, setSecondsLeft] = useState(RESEND_DELAY)
+  const [pending, setPending] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
+  const role = location.state?.role
+  // Нет id проверки — бэкенд был недоступен при регистрации, идёт демо
+  const verificationId: string | undefined = location.state?.demo ? undefined : location.state?.verificationId
 
   useEffect(() => {
     if (secondsLeft === 0) return
@@ -34,18 +47,43 @@ export function ConfirmEmailPage() {
     return () => clearTimeout(timer)
   }, [secondsLeft])
 
-  const resend = () => {
+  const resend = async () => {
     setSecondsLeft(RESEND_DELAY)
     setError(undefined)
     setCode('')
     inputRef.current?.focus()
+    if (!verificationId) return
+    try {
+      await resendCode(verificationId)
+    } catch (resendError) {
+      if (!(resendError instanceof BackendUnavailable)) setError(confirmError(resendError))
+    }
   }
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (code.length < CODE_LENGTH) setError('Введите код из письма')
-    else if (code !== DEMO_CODE) setError('Неверный код')
-    else navigate('/onboarding', { state: { role: location.state?.role } })
+    if (pending) return
+    if (code.length < CODE_LENGTH) return setError('Введите код из письма')
+    if (!verificationId) {
+      if (code !== DEMO_CODE) return setError('Неверный код')
+      return navigate('/onboarding', { state: { role } })
+    }
+    setPending(true)
+    setError(undefined)
+    try {
+      await confirmRegistration(verificationId, code)
+    } catch (confirmFailed) {
+      setPending(false)
+      return setError(confirmError(confirmFailed))
+    }
+    // Почта подтверждена — сразу входим тем же паролем и идём заполнять анкету
+    const signup = takeSignup()
+    try {
+      if (signup) await login(signup.email, signup.password)
+      navigate(signup ? '/onboarding' : '/login', { state: { role } })
+    } catch {
+      navigate('/login')
+    }
   }
 
   return (
@@ -89,8 +127,8 @@ export function ConfirmEmailPage() {
                 Отправить код еще раз
               </button>
             )}
-            <button type="submit" className={formStyles.submit}>
-              Подтвердить
+            <button type="submit" className={formStyles.submit} disabled={pending}>
+              {pending ? 'Проверяем…' : 'Подтвердить'}
             </button>
           </form>
         </>

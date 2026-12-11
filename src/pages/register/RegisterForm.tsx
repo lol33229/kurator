@@ -26,12 +26,15 @@ function validate({ email, password, passwordRepeat }: RegisterValues): Register
 
 type RegisterFormProps = {
   titleId: string
-  onSubmit: (values: RegisterValues) => void
+  // Ошибка сервера для показа под формой или ничего
+  onSubmit: (values: RegisterValues) => Promise<string | void> | void
 }
 
 export function RegisterForm({ titleId, onSubmit }: RegisterFormProps) {
   const [values, setValues] = useState<RegisterValues>({ email: '', password: '', passwordRepeat: '' })
   const [submitted, setSubmitted] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [serverError, setServerError] = useState<string>()
 
   // Ошибки показываем после первой попытки отправки
   const errors = submitted ? validate(values) : {}
@@ -39,10 +42,15 @@ export function RegisterForm({ titleId, onSubmit }: RegisterFormProps) {
   const change = (field: keyof RegisterValues) => (event: { target: { value: string } }) =>
     setValues((prev) => ({ ...prev, [field]: event.target.value }))
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setSubmitted(true)
-    if (Object.keys(validate(values)).length === 0) onSubmit({ ...values, email: values.email.trim() })
+    if (pending || Object.keys(validate(values)).length > 0) return
+    setPending(true)
+    setServerError(undefined)
+    const error = await onSubmit({ ...values, email: values.email.trim() })
+    setServerError(error || undefined)
+    setPending(false)
   }
 
   return (
@@ -85,8 +93,13 @@ export function RegisterForm({ titleId, onSubmit }: RegisterFormProps) {
           onChange={change('passwordRepeat')}
           error={errors.passwordRepeat}
         />
-        <button type="submit" className={styles.submit}>
-          Выслать код на почту
+        {serverError && (
+          <p className={styles.serverError} role="alert">
+            {serverError}
+          </p>
+        )}
+        <button type="submit" className={styles.submit} disabled={pending}>
+          {pending ? 'Отправляем…' : 'Выслать код на почту'}
         </button>
         <Link to="/login" className={styles.link}>
           Уже есть аккаунт?

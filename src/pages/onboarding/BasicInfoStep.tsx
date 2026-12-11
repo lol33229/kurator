@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useCatalogOptions } from '@/shared/api/catalogs'
 import { Dropdown } from '@/shared/ui/Dropdown/Dropdown'
 import { TextField } from '@/shared/ui/TextField/TextField'
 import { CITY_OPTIONS, LANGUAGE_OPTIONS } from './options'
@@ -38,6 +39,9 @@ type BasicInfoStepProps = {
 }
 
 export function BasicInfoStep({ values, onChange, onBack, onNext }: BasicInfoStepProps) {
+  // Списки из справочников бэкенда, без входа — локальные
+  const cityOptions = useCatalogOptions('cities', CITY_OPTIONS)
+  const languageOptions = useCatalogOptions('languages', LANGUAGE_OPTIONS)
   const [submitted, setSubmitted] = useState(false)
   const errors = submitted ? validate(values) : {}
 
@@ -94,7 +98,7 @@ export function BasicInfoStep({ values, onChange, onBack, onNext }: BasicInfoSte
           className={styles.field}
           label="Из какого Вы города?"
           placeholder="Введите свой город"
-          options={CITY_OPTIONS}
+          options={cityOptions}
           required
           value={values.city}
           onChange={(city) => set('city', city)}
@@ -104,7 +108,7 @@ export function BasicInfoStep({ values, onChange, onBack, onNext }: BasicInfoSte
           className={styles.field}
           label="Язык общения"
           placeholder="Выберите язык"
-          options={LANGUAGE_OPTIONS}
+          options={languageOptions}
           required
           value={values.language}
           onChange={(language) => set('language', language)}

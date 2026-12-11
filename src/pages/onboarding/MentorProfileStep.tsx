@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useCatalogOptions } from '@/shared/api/catalogs'
 import { Dropdown } from '@/shared/ui/Dropdown/Dropdown'
 import { MultiSelect } from '@/shared/ui/MultiSelect/MultiSelect'
 import { DIRECTION_OPTIONS, EXPERIENCE_OPTIONS, POSITION_OPTIONS, SKILL_LEVEL_OPTIONS, SKILL_OPTIONS } from './options'
@@ -40,11 +41,17 @@ type MentorProfileStepProps = {
 }
 
 export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorProfileStepProps) {
+  // Списки из справочников бэкенда, без входа — локальные
+  const positionOptions = useCatalogOptions('positions', POSITION_OPTIONS)
+  const experienceOptions = useCatalogOptions('experience', EXPERIENCE_OPTIONS)
+  const skillOptions = useCatalogOptions('skills', SKILL_OPTIONS)
+  const skillLevelOptions = useCatalogOptions('skill-levels', SKILL_LEVEL_OPTIONS)
+  const directionOptions = useCatalogOptions('mentoring-directions', DIRECTION_OPTIONS)
   const [submitted, setSubmitted] = useState(false)
   const errors = submitted ? validate(values) : {}
 
   const set = <K extends keyof MentorProfile>(field: K, value: MentorProfile[K]) => onChange({ ...values, [field]: value })
-  const skillLabel = (skill: string) => SKILL_OPTIONS.find((option) => option.value === skill)?.label ?? skill
+  const skillLabel = (skill: string) => skillOptions.find((option) => option.value === skill)?.label ?? skill
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -61,7 +68,7 @@ export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorPr
           className={styles.field}
           label="Роль и должность"
           placeholder="Выберите роль"
-          options={POSITION_OPTIONS}
+          options={positionOptions}
           required
           value={values.position}
           onChange={(position) => set('position', position)}
@@ -71,7 +78,7 @@ export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorPr
           className={styles.field}
           label="Стаж работы"
           placeholder="Выберите стаж"
-          options={EXPERIENCE_OPTIONS}
+          options={experienceOptions}
           required
           value={values.experience}
           onChange={(experience) => set('experience', experience)}
@@ -82,7 +89,7 @@ export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorPr
             className={styles.field}
             label="Ваши навыки и компетенции"
             placeholder="Выберите навыки"
-            options={SKILL_OPTIONS}
+            options={skillOptions}
             required
             value={values.skills}
             onChange={(skills) => set('skills', skills)}
@@ -100,7 +107,7 @@ export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorPr
                   className={styles.levelRow}
                   label={skillLabel(skill)}
                   placeholder="Выберите уровень"
-                  options={SKILL_LEVEL_OPTIONS}
+                  options={skillLevelOptions}
                   value={values.levels[skill] ?? ''}
                   onChange={(level) => set('levels', { ...values.levels, [skill]: level })}
                   error={errors.levels?.[skill]}
@@ -113,7 +120,7 @@ export function MentorProfileStep({ values, onChange, onBack, onNext }: MentorPr
           className={styles.field}
           label="Направления наставничества"
           placeholder="Выберите направление"
-          options={DIRECTION_OPTIONS}
+          options={directionOptions}
           required
           value={values.directions}
           onChange={(directions) => set('directions', directions)}

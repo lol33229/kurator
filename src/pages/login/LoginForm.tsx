@@ -25,12 +25,15 @@ function validate({ email, password }: LoginValues): LoginErrors {
 
 type LoginFormProps = {
   titleId: string
-  onSubmit: (values: LoginValues) => void
+  // Ошибка сервера для показа под формой или ничего
+  onSubmit: (values: LoginValues) => Promise<string | void> | void
 }
 
 export function LoginForm({ titleId, onSubmit }: LoginFormProps) {
   const [values, setValues] = useState<LoginValues>({ email: '', password: '' })
   const [submitted, setSubmitted] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [serverError, setServerError] = useState<string>()
 
   // Ошибки показываем после первой попытки отправки
   const errors = submitted ? validate(values) : {}
@@ -38,10 +41,15 @@ export function LoginForm({ titleId, onSubmit }: LoginFormProps) {
   const change = (field: keyof LoginValues) => (event: { target: { value: string } }) =>
     setValues((prev) => ({ ...prev, [field]: event.target.value }))
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     setSubmitted(true)
-    if (Object.keys(validate(values)).length === 0) onSubmit({ ...values, email: values.email.trim() })
+    if (pending || Object.keys(validate(values)).length > 0) return
+    setPending(true)
+    setServerError(undefined)
+    const error = await onSubmit({ ...values, email: values.email.trim() })
+    setServerError(error || undefined)
+    setPending(false)
   }
 
   return (
@@ -76,8 +84,13 @@ export function LoginForm({ titleId, onSubmit }: LoginFormProps) {
         <Link to="/password-reset" className={styles.forgot}>
           Забыли пароль?
         </Link>
-        <button type="submit" className={formStyles.submit}>
-          Войти
+        {serverError && (
+          <p className={formStyles.serverError} role="alert">
+            {serverError}
+          </p>
+        )}
+        <button type="submit" className={formStyles.submit} disabled={pending}>
+          {pending ? 'Входим…' : 'Войти'}
         </button>
         <Link to="/register" className={`${formStyles.link} ${styles.registerLink}`}>
           Еще нет аккаунта? Зарегистрируйся!

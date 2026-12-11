@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import checkedIcon from '@/assets/icons/square-check.svg'
 import uncheckedIcon from '@/assets/icons/square.svg'
+import { useCatalogOptions } from '@/shared/api/catalogs'
 import { Dropdown } from '@/shared/ui/Dropdown/Dropdown'
 import { AVAILABILITY_OPTIONS, FORMAT_OPTIONS, PRICE_MODEL_OPTIONS } from './options'
 import styles from './Onboarding.module.css'
@@ -32,6 +33,10 @@ type MentorTermsStepProps = {
 }
 
 export function MentorTermsStep({ values, onChange, onBack, onNext }: MentorTermsStepProps) {
+  // Списки из справочников бэкенда, без входа — локальные
+  const formatOptions = useCatalogOptions('formats', FORMAT_OPTIONS)
+  const availabilityOptions = useCatalogOptions('availability', AVAILABILITY_OPTIONS)
+  const priceModelOptions = useCatalogOptions('pricing-models', PRICE_MODEL_OPTIONS)
   const [submitted, setSubmitted] = useState(false)
   const errors = submitted ? validate(values) : {}
 
@@ -52,7 +57,7 @@ export function MentorTermsStep({ values, onChange, onBack, onNext }: MentorTerm
           className={styles.field}
           label="Формат взаимодействия"
           placeholder="Выберите формат"
-          options={FORMAT_OPTIONS}
+          options={formatOptions}
           required
           value={values.format}
           onChange={(format) => set('format', format)}
@@ -62,7 +67,7 @@ export function MentorTermsStep({ values, onChange, onBack, onNext }: MentorTerm
           className={styles.field}
           label="Доступность по количеству часов"
           placeholder="Выберите Вашу доступность"
-          options={AVAILABILITY_OPTIONS}
+          options={availabilityOptions}
           required
           value={values.availability}
           onChange={(availability) => set('availability', availability)}
@@ -72,7 +77,7 @@ export function MentorTermsStep({ values, onChange, onBack, onNext }: MentorTerm
           className={styles.field}
           label="Модель стоимости"
           placeholder="Выберите модель"
-          options={PRICE_MODEL_OPTIONS}
+          options={priceModelOptions}
           required
           value={values.priceModel}
           onChange={(priceModel) => set('priceModel', priceModel)}

@@ -38,8 +38,22 @@
   cursor: pointer;
 }
 
-.submit:hover {
+.submit:hover:not(:disabled) {
   filter: brightness(0.95);
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* Ошибка от сервера над кнопкой отправки */
+.serverError {
+  margin-top: 16px;
+  color: #e0232e;
+  font-size: 14px;
+  line-height: 20px;
+  text-align: center;
 }
 
 .submit:focus-visible {

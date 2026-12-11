@@ -1,4 +1,4 @@
-import { createBrowserRouter } from 'react-router'
+import { createBrowserRouter, Navigate } from 'react-router'
 import { RootLayout } from '@/app/RootLayout'
 import { AdminLayout } from '@/pages/admin/AdminLayout'
 import { ComplaintPage } from '@/pages/admin/complaints/ComplaintPage'
@@ -35,7 +35,6 @@ import { RegisterPage } from '@/pages/register/RegisterPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StudentProfilePage } from '@/pages/student/profile/StudentProfilePage'
 import { StudentHomePage } from '@/pages/student/StudentHomePage'
-import { ROLE_LABELS } from '@/shared/config/roles'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
 
 export const router = createBrowserRouter([
@@ -72,7 +71,8 @@ export const router = createBrowserRouter([
       { path: '/mentor/profile', element: <MentorProfilePage /> },
       { path: '/mentor/history', element: <PagePlaceholder title="История наставничества" /> },
       { path: '/mentor/reviews', element: <PagePlaceholder title="Отзывы" /> },
-      { path: '/curator', element: <PagePlaceholder title={`Кабинет: ${ROLE_LABELS.curator}`} /> },
+      // Кабинет куратора — это панель куратора
+      { path: '/curator', element: <Navigate to="/admin" replace /> },
       {
         path: '/admin',
         element: <AdminLayout />,

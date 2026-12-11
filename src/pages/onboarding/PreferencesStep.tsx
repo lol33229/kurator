@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { useCatalogOptions } from '@/shared/api/catalogs'
 import { Dropdown } from '@/shared/ui/Dropdown/Dropdown'
 import { MultiSelect } from '@/shared/ui/MultiSelect/MultiSelect'
 import { AVAILABILITY_OPTIONS, FORMAT_OPTIONS, LEVEL_OPTIONS, SKILL_OPTIONS, TASK_OPTIONS } from './options'
@@ -35,6 +36,11 @@ type PreferencesStepProps = {
 }
 
 export function PreferencesStep({ values, onChange, onBack, onNext }: PreferencesStepProps) {
+  // Списки из справочников бэкенда, без входа — локальные
+  const skillOptions = useCatalogOptions('skills', SKILL_OPTIONS)
+  const taskOptions = useCatalogOptions('mentee-tasks', TASK_OPTIONS)
+  const formatOptions = useCatalogOptions('formats', FORMAT_OPTIONS)
+  const availabilityOptions = useCatalogOptions('availability', AVAILABILITY_OPTIONS)
   const [submitted, setSubmitted] = useState(false)
   const errors = submitted ? validate(values) : {}
 
@@ -56,7 +62,7 @@ export function PreferencesStep({ values, onChange, onBack, onNext }: Preference
           className={styles.field}
           label="Навыки и технологии, которыми должен обладать ментор"
           placeholder="Выберите навыки"
-          options={SKILL_OPTIONS}
+          options={skillOptions}
           required
           value={values.skills}
           onChange={(skills) => set('skills', skills)}
@@ -76,7 +82,7 @@ export function PreferencesStep({ values, onChange, onBack, onNext }: Preference
           className={styles.field}
           label="Задачи, с которыми нужна помощь"
           placeholder="Выберите задачи"
-          options={TASK_OPTIONS}
+          options={taskOptions}
           required
           value={values.tasks}
           onChange={(tasks) => set('tasks', tasks)}
@@ -86,7 +92,7 @@ export function PreferencesStep({ values, onChange, onBack, onNext }: Preference
           className={styles.field}
           label="Формат взаимодействия"
           placeholder="Выберите формат"
-          options={FORMAT_OPTIONS}
+          options={formatOptions}
           required
           value={values.format}
           onChange={(format) => set('format', format)}
@@ -96,7 +102,7 @@ export function PreferencesStep({ values, onChange, onBack, onNext }: Preference
           className={styles.field}
           label="Доступность по количеству часов"
           placeholder="Выберите доступность ментора"
-          options={AVAILABILITY_OPTIONS}
+          options={availabilityOptions}
           required
           value={values.availability}
           onChange={(availability) => set('availability', availability)}

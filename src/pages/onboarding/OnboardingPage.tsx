@@ -10,6 +10,8 @@ import { MentorTermsStep, type MentorTerms } from './MentorTermsStep'
 import { PreferencesStep, type Preferences } from './PreferencesStep'
 import { ProgressSteps } from './ProgressSteps'
 import { RoleStep } from './RoleStep'
+import { BackendUnavailable } from '@/shared/api/backend'
+import { profileError, saveMenteeProfile, saveMentorProfile } from './saveProfile'
 import { saveStudentProfile } from './savedProfile'
 import styles from './Onboarding.module.css'
 
@@ -65,11 +67,25 @@ export function OnboardingPage() {
     price: '',
     freeTrial: false,
   })
+  // Ошибка сохранения анкеты на бэкенде
+  const [submitError, setSubmitError] = useState<string>()
   const isMentor = role === 'mentor'
   const dialogClass = isMentor ? MENTOR_STEP_DIALOG_CLASS[step] : STEP_DIALOG_CLASS[step]
 
   // Менти попадает на свой главный экран; экрана ментора пока нет, там заглушка
   const close = useCallback(() => navigate(role === 'mentor' ? '/mentor' : '/student'), [navigate, role])
+
+  // Последний шаг: сохраняем анкету на бэкенде; без бэкенда — демо, просто идём дальше
+  const finish = async (save: () => Promise<boolean>) => {
+    setSubmitError(undefined)
+    try {
+      await save()
+    } catch (error) {
+      if (!(error instanceof BackendUnavailable)) return setSubmitError(profileError(error))
+    }
+    if (!isMentor) saveStudentProfile(basicInfo, preferences, goal)
+    close()
+  }
 
   return (
     <>
@@ -105,19 +121,25 @@ export function OnboardingPage() {
         )}
         {/* Пока нет API: после последнего шага открываем главную */}
         {step === 4 && isMentor && (
-          <MentorTermsStep values={mentorTerms} onChange={setMentorTerms} onBack={() => setStep(3)} onNext={close} />
+          <MentorTermsStep
+            values={mentorTerms}
+            onChange={setMentorTerms}
+            onBack={() => setStep(3)}
+            onNext={() => void finish(() => saveMentorProfile(basicInfo, mentorProfile, mentorTerms))}
+          />
         )}
         {step === 4 && !isMentor && (
           <GoalStep
             values={goal}
             onChange={setGoal}
             onBack={() => setStep(3)}
-            onNext={() => {
-              // Анкета нужна ИИ-подбору наставников
-              saveStudentProfile(basicInfo, preferences, goal)
-              close()
-            }}
+            onNext={() => void finish(() => saveMenteeProfile(basicInfo, preferences, goal))}
           />
+        )}
+        {submitError && (
+          <p className={styles.submitError} role="alert">
+            {submitError}
+          </p>
         )}
       </Modal>
     </>

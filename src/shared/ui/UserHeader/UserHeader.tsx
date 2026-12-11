@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router'
 import chevronIcon from '@/assets/icons/chevron-wide.svg'
+import { logout } from '@/shared/api/backend'
 import { Logo } from '@/shared/ui/Logo/Logo'
 import styles from './UserHeader.module.css'
 
@@ -98,8 +99,8 @@ export function UserHeader({
               </Link>
             </li>
             <li role="none">
-              {/* Пока нет API: выход ведёт на лендинг */}
-              <Link role="menuitem" to="/" className={styles.logout}>
+              {/* Закрываем сессию на бэкенде и уходим на лендинг */}
+              <Link role="menuitem" to="/" className={styles.logout} onClick={() => void logout()}>
                 Выйти
               </Link>
             </li>
