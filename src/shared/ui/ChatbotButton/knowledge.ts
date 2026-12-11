@@ -22,6 +22,13 @@ const CURATOR: Topic = {
   answer: 'Передал ваш вопрос куратору. Он ответит в разделе «Сообщения» в течение часа.',
 }
 
+// Нет среди быстрых вопросов, но бот узнаёт его в свободном тексте
+const RESCHEDULE: Topic = {
+  question: 'Как перенести встречу?',
+  keywords: ['перенес', 'перенос', 'сдвин', 'встреч', 'заняти', 'не успева', 'поменять врем', 'другое врем'],
+  answer: 'Откройте встречу в разделе «События» и нажмите «Перенести». Предупредите вторую сторону минимум за сутки.',
+}
+
 const MENTOR_TOPICS: Topic[] = [
   {
     question: 'Как принять заявку?',
@@ -83,7 +90,7 @@ export function findAnswer(topics: Topic[], text: string) {
   if (exact) return exact.answer
   let best: Topic | undefined
   let bestScore = 0
-  for (const topic of topics) {
+  for (const topic of [...topics, RESCHEDULE]) {
     const score = topic.keywords.filter((word) => query.includes(word)).length
     if (score > bestScore) {
       best = topic

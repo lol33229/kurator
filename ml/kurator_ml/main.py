@@ -35,7 +35,8 @@ CORS_ORIGINS = [origin for origin in os.getenv("ML_CORS_ORIGINS", "").split(",")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=CORS_ORIGINS,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    # Любой порт localhost, включая поддомены вроде mentor.localhost для второй вкладки
+    allow_origin_regex=r"http://(([\w-]+\.)?localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )

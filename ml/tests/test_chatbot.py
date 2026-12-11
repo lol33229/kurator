@@ -90,11 +90,11 @@ class FakeEmbeddings:
     """Подменяет эмбеддинги: всё про перенос встреч — один вектор, остальное — другой."""
 
     def embed(self, texts: list[str]) -> list[list[float]]:
-        about_move = ("перенес", "сдвинуть", "поменять время")
+        about_move = ("перенес", "сдвинуть", "поменять время", "попозже")
         return [[1.0, 0.0] if any(word in text.lower() for word in about_move) else [0.0, 1.0] for text in texts]
 
 
-PARAPHRASE = "Не успеваю на занятие, можно его сдвинуть?"
+PARAPHRASE = "Опаздываю на урок, давайте попозже?"
 
 
 def test_semantic_search_finds_paraphrase():

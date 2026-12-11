@@ -13,7 +13,9 @@ from typing import Protocol
 
 API_URL = "https://api.mistral.ai/v1/chat/completions"
 DEFAULT_MODEL = "mistral-small-latest"
-TIMEOUT_SECONDS = 20
+# Сайт ждёт ответа 25 с: поиск по смыслу и ответ модели вместе должны успеть
+TIMEOUT_SECONDS = 12
+EMBED_TIMEOUT_SECONDS = 6
 
 log = logging.getLogger(__name__)
 
@@ -91,7 +93,7 @@ class MistralEmbeddings:
                 headers={"Authorization": f"Bearer {self.api_key}", "Content-Type": "application/json"},
             )
             try:
-                with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+                with urllib.request.urlopen(request, timeout=EMBED_TIMEOUT_SECONDS) as response:
                     data = json.load(response)
                 for text, item in zip(missing, data["data"], strict=True):
                     self._cache[text] = item["embedding"]
