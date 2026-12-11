@@ -42,9 +42,11 @@ export const MY_MENTORS: Mentor[] = [
   },
 ]
 
-export type RequestStatus = 'pending' | 'accepted'
+export type RequestStatus = 'pending' | 'accepted' | 'declined'
 
-export const REQUESTS: { id: string; name: string; position: string; photo: string; status: RequestStatus }[] = [
+export type RequestRow = { id: string; name: string; position: string; photo: string; status: RequestStatus }
+
+export const REQUESTS: RequestRow[] = [
   { id: 'ivan', name: 'Иван Ш.', position: 'ML Engineer', photo: mentorIvan, status: 'pending' },
   { id: 'artur', name: 'Артур К.', position: 'ML Engineer', photo: mentorIvan, status: 'accepted' },
 ]
@@ -54,14 +56,18 @@ export const SUGGESTIONS = [
   { id: 'ivan', name: 'Иван Ш.', position: 'ML Engineer', photo: mentorIvan, compatibility: 87 },
 ]
 
-export const EVENTS = [
+export type EventRow = { id: string; day: number; month: string; title: string; time: string; place: string }
+
+export const EVENTS: EventRow[] = [
   { id: 'e1', day: 12, month: 'дек', title: 'Вебинар «Как пройти собеседование в ИТ-компанию?»', time: '16:00 - 17:30', place: 'Онлайн' },
   { id: 'e2', day: 22, month: 'фев', title: 'Мастер-класс по ML от Яндекса', time: '11:00 - 15:00', place: 'Онлайн' },
   { id: 'e3', day: 11, month: 'мая', title: 'Встреча с Марией Ивановой', time: '17:00 - 18:00', place: 'Очно' },
   { id: 'e4', day: 12, month: 'мая', title: 'Встреча с Анной Сапрыкиной', time: '17:00 - 18:00', place: 'Очно' },
 ]
 
-export const GOAL = {
+export type Goal = { title: string; description: string; progress: number }
+
+export const GOAL: Goal = {
   title: 'Стажировка в Data Science',
   description: 'Развить навыки и попасть на первую стажировку за 6 месяцев',
   progress: 78,

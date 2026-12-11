@@ -7,6 +7,7 @@ import {
   formatDurations,
   formatExperience,
   formatPrice,
+  formatRating,
   formatReviews,
   type SearchMentor,
 } from './data'
@@ -22,7 +23,7 @@ type Row = {
 
 const ROWS: Row[] = [
   { label: 'Совместимость', value: (m) => `${m.compatibility}%`, score: (m) => m.compatibility, bold: true },
-  { label: 'Компания', value: (m) => m.company },
+  { label: 'Компания', value: (m) => m.company || '—' },
   { label: 'Направление', value: (m) => m.direction },
   { label: 'Опыт', value: (m) => formatExperience(m.experience), score: (m) => m.experience },
   { label: 'Навыки', value: (m) => m.skills.join(', ') },
@@ -34,7 +35,7 @@ const ROWS: Row[] = [
     label: 'Рейтинг',
     value: (m) => (
       <>
-        ★ {m.rating} <span className={styles.muted}>({formatReviews(m.reviews)})</span>
+        {formatRating(m)} <span className={styles.muted}>({formatReviews(m.reviews)})</span>
       </>
     ),
     score: (m) => m.rating,

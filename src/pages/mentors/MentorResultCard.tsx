@@ -1,5 +1,5 @@
 import { CompatRing } from './CompatRing'
-import { BEST_MATCH, formatExperience, formatFormats, formatMoney, type SearchMentor } from './data'
+import { BEST_MATCH, formatExperience, formatFormats, formatMoney, formatRating, formatWorkplace, type SearchMentor } from './data'
 import styles from './MentorSearch.module.css'
 
 export type MentorActions = {
@@ -87,7 +87,7 @@ export function MentorResultCard({ mentor, actions }: { mentor: SearchMentor; ac
               {mentor.compatibility >= BEST_MATCH && <span className={styles.best}>Лучшее совпадение</span>}
             </div>
             <p className={styles.position}>
-              {mentor.position} · {mentor.company}
+              {formatWorkplace(mentor)}
             </p>
           </div>
         </div>
@@ -107,7 +107,7 @@ export function MentorResultCard({ mentor, actions }: { mentor: SearchMentor; ac
           </div>
           <div>
             <dt>Рейтинг</dt>
-            <dd>★ {mentor.rating}</dd>
+            <dd>{formatRating(mentor)}</dd>
             <span>({mentor.reviews})</span>
           </div>
         </dl>
@@ -122,7 +122,7 @@ export function MentorResultCard({ mentor, actions }: { mentor: SearchMentor; ac
           ) : (
             <>
               {formatMoney(mentor.price)}
-              <span className={styles.priceUnit}> / час</span>
+              <span className={styles.priceUnit}> / {mentor.priceUnit ?? 'час'}</span>
             </>
           )}
         </p>

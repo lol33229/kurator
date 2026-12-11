@@ -25,5 +25,5 @@ export const DEFAULT_FILTERS: Filters = {
   duration: 0,
   maxPrice: MAX_PRICE,
   minRating: 1,
-  minCompatibility: 60,
+  minCompatibility: 0,
 }

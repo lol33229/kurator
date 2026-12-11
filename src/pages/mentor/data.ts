@@ -15,8 +15,11 @@ export type MenteeRequest = {
   name: string
   position: string
   goal: string
-  compatibility: number
+  // null — совместимость не посчитать (анкеты менти с бэкенда пока нет)
+  compatibility: number | null
   photo: string
+  // Заявка с бэкенда: своей страницы у неё пока нет
+  backend?: boolean
 }
 
 export const REQUESTS: MenteeRequest[] = [
@@ -38,7 +41,9 @@ export const REQUESTS: MenteeRequest[] = [
   },
 ]
 
-export const EVENTS = [
+export type MentorEvent = { id: string; date: string; day: number; month: string; title: string; time: string; place: string }
+
+export const EVENTS: MentorEvent[] = [
   { id: 'e1', date: '2026-04-15', day: 15, month: 'апр', title: 'Встреча с Марией В.', time: '17:00 - 18:00', place: 'Очно' },
   { id: 'e2', date: '2026-05-11', day: 11, month: 'мая', title: 'Встреча с Еленой А.', time: '17:00 - 18:00', place: 'Онлайн' },
   { id: 'e3', date: '2026-05-12', day: 12, month: 'мая', title: 'Вебинар от Сбера', time: '11:00 - 12:00', place: 'Онлайн' },
@@ -47,7 +52,17 @@ export const EVENTS = [
 // Месяц, который календарь показывает первым
 export const CALENDAR_START = new Date(2026, 3, 1)
 
-export const MENTEES = [
+export type MenteeRow = {
+  id: string
+  name: string
+  goal: string
+  nextMeeting: string | null
+  progress: number
+  photo: string
+  backend?: boolean
+}
+
+export const MENTEES: MenteeRow[] = [
   {
     id: 'artur',
     name: 'Артур Королев',

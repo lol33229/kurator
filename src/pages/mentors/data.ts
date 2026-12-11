@@ -18,6 +18,8 @@ export type SearchMentor = {
   durations: number[]
   // null — бесплатно
   price: number | null
+  // За что цена: час (по умолчанию), сессия, пакет, месяц
+  priceUnit?: string
   rating: number
   reviews: number
   city: string
@@ -245,13 +247,20 @@ export function plural(count: number, one: string, few: string, many: string) {
 
 export const formatMoney = (value: number) => `${value.toLocaleString('ru-RU')} ₽`
 
-export const formatPrice = (mentor: SearchMentor) => (mentor.price === null ? 'Бесплатно' : `${formatMoney(mentor.price)} / час`)
+export const formatPrice = (mentor: SearchMentor) =>
+  mentor.price === null ? 'Бесплатно' : `${formatMoney(mentor.price)} / ${mentor.priceUnit ?? 'час'}`
+
+// «Должность · Компания», без точки, если компании нет
+export const formatWorkplace = (mentor: SearchMentor) => [mentor.position, mentor.company].filter(Boolean).join(' · ')
 
 export const formatExperience = (years: number) => `${years} ${plural(years, 'год', 'года', 'лет')}`
 
 export const formatFormats = (mentor: SearchMentor) => mentor.formats.join(', ')
 
 export const formatDurations = (mentor: SearchMentor) => mentor.durations.map((months) => `${months} мес`).join(' / ')
+
+// Рейтинг 0 — отзывов ещё нет
+export const formatRating = (mentor: SearchMentor) => (mentor.rating ? `★ ${mentor.rating}` : 'Новый')
 
 export const formatReviews = (count: number) => `${count} ${plural(count, 'отзыв', 'отзыва', 'отзывов')}`
 

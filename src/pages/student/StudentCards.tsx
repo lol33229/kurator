@@ -4,10 +4,12 @@ import chartIcon from '@/assets/icons/chart-mixed.svg'
 import smallChevron from '@/assets/icons/chevron-small.svg'
 import chevronIcon from '@/assets/icons/chevron-wide.svg'
 import pencilIcon from '@/assets/icons/pencil.svg'
+import { useMentorCatalog } from '@/pages/mentors/backendMentors'
 import { useAiMatches } from '@/pages/mentors/useAiMatches'
+import { avatarFor } from '@/shared/lib/avatar'
 import { CardHead } from '@/shared/ui/DashboardCard/DashboardCard'
 import cardStyles from '@/shared/ui/DashboardCard/DashboardCard.module.css'
-import { EVENTS, GOAL, REQUESTS, SUGGESTIONS, type Mentor, type RequestStatus } from './data'
+import { SUGGESTIONS, type EventRow, type Goal, type Mentor, type RequestRow, type RequestStatus } from './data'
 import styles from './StudentHomePage.module.css'
 
 type PersonProps = {
@@ -55,7 +57,7 @@ export function MentorCard({ mentor }: { mentor: Mentor }) {
         ))}
         {mentor.moreTags && <li className={styles.tag}>+{mentor.moreTags}</li>}
       </ul>
-      <Link to="/messages" className={styles.writeButton}>
+      <Link to={`/messages?mentor=${mentor.id}`} className={styles.writeButton}>
         <img src={pencilIcon} alt="" width={16} height={16} />
         Написать
       </Link>
@@ -66,21 +68,24 @@ export function MentorCard({ mentor }: { mentor: Mentor }) {
 const STATUS_LABELS: Record<RequestStatus, string> = {
   pending: 'Ожидает ответа',
   accepted: 'Согласовано',
+  declined: 'Отклонена',
 }
 
 const STATUS_PILLS: Record<RequestStatus, string> = {
   pending: cardStyles.pillOrange,
   accepted: cardStyles.pillGreen,
+  declined: cardStyles.pillGray,
 }
 
-export function RequestsCard() {
+export function RequestsCard({ requests }: { requests: RequestRow[] }) {
   return (
     <section className={`${cardStyles.card} ${styles.requestsCard}`}>
       <CardHead more={{ to: '/student/requests', label: 'Все заявки' }}>
         <h2 className={cardStyles.cardTitle}>Мои заявки</h2>
       </CardHead>
+      {requests.length === 0 && <p className={styles.findText}>Заявок пока нет — выберите наставника в подборе.</p>}
       <ul className={styles.requests}>
-        {REQUESTS.map((request) => (
+        {requests.map((request) => (
           <li key={request.id} className={styles.request}>
             <Person {...request} />
             <span className={`${cardStyles.pill} ${STATUS_PILLS[request.status]}`}>{STATUS_LABELS[request.status]}</span>
@@ -91,9 +96,31 @@ export function RequestsCard() {
   )
 }
 
+// Два лучших наставника по совместимости от ИИ
+function useSuggestions() {
+  const catalog = useMentorCatalog()
+  const ai = useAiMatches(catalog.source === 'loading' ? null : catalog.profiles)
+  // Вошедшему не показываем примеры, пока грузятся настоящие менторы
+  if (catalog.source === 'loading') return []
+  if (catalog.source !== 'backend') {
+    // Примеры: совместимость от ИИ, пока сервис не ответил — примерная из данных
+    return SUGGESTIONS.map((mentor) => ({ ...mentor, compatibility: ai.byId.get(mentor.id)?.score ?? mentor.compatibility }))
+  }
+  return catalog.mentors
+    .map((mentor) => ({
+      id: mentor.id,
+      name: mentor.name,
+      position: mentor.position,
+      photo: avatarFor(mentor.name),
+      // null — ИИ-сервис не ответил, процент не показываем
+      compatibility: ai.byId.get(mentor.id)?.score ?? null,
+    }))
+    .sort((a, b) => (b.compatibility ?? 0) - (a.compatibility ?? 0))
+    .slice(0, 2)
+}
+
 export function FindMentorCard() {
-  // Совместимость от ИИ; пока сервис не ответил — примерная из данных
-  const ai = useAiMatches()
+  const suggestions = useSuggestions()
   return (
     <section className={`${cardStyles.card} ${styles.findCard}`}>
       <CardHead more={{ to: '/mentors', label: 'Все рекомендации' }}>
@@ -105,12 +132,14 @@ export function FindMentorCard() {
         Мы подобрали для вас рекомендации!
       </p>
       <ul className={styles.suggestions}>
-        {SUGGESTIONS.map((mentor) => (
+        {suggestions.map((mentor) => (
           <li key={mentor.id}>
             <Link to="/mentors" className={styles.suggestion}>
               <Person {...mentor} />
               <span className={styles.suggestionFooter}>
-                <span className={`${cardStyles.pill} ${cardStyles.pillGreen} ${styles.compat}`}>{ai.byId.get(mentor.id)?.score ?? mentor.compatibility}% совместимости</span>
+                {mentor.compatibility !== null && (
+                  <span className={`${cardStyles.pill} ${cardStyles.pillGreen} ${styles.compat}`}>{mentor.compatibility}% совместимости</span>
+                )}
                 <img className={styles.suggestionChevron} src={chevronIcon} alt="" width={23} height={24} />
               </span>
             </Link>
@@ -121,7 +150,7 @@ export function FindMentorCard() {
   )
 }
 
-export function EventsCard() {
+export function EventsCard({ events }: { events: EventRow[] }) {
   return (
     <section className={`${cardStyles.card} ${styles.eventsCard}`}>
       <CardHead more={{ to: '/student/events', label: 'Все события' }}>
@@ -130,8 +159,9 @@ export function EventsCard() {
           Ближайшие события
         </h2>
       </CardHead>
+      {events.length === 0 && <p className={styles.findText}>Встреч пока нет.</p>}
       <ul className={styles.events}>
-        {EVENTS.map((event) => (
+        {events.map((event) => (
           <li key={event.id}>
             <Link to="/student/events" className={styles.event}>
               <span className={styles.eventDate}>
@@ -154,7 +184,7 @@ export function EventsCard() {
   )
 }
 
-export function GoalCard() {
+export function GoalCard({ goal }: { goal: Goal }) {
   return (
     <section className={`${cardStyles.card} ${styles.goalCard}`}>
       <CardHead more={{ to: '/student/goals', label: 'Все цели' }}>
@@ -165,8 +195,8 @@ export function GoalCard() {
           <img src={chartIcon} alt="" width={45} height={45} />
         </span>
         <div>
-          <p className={styles.goalTitle}>{GOAL.title}</p>
-          <p className={styles.goalText}>{GOAL.description}</p>
+          <p className={styles.goalTitle}>{goal.title}</p>
+          <p className={styles.goalText}>{goal.description}</p>
         </div>
       </div>
       <div className={styles.progress}>
@@ -174,13 +204,13 @@ export function GoalCard() {
           className={styles.progressTrack}
           role="progressbar"
           aria-label="Прогресс цели"
-          aria-valuenow={GOAL.progress}
+          aria-valuenow={goal.progress}
           aria-valuemin={0}
           aria-valuemax={100}
         >
-          <div className={styles.progressFill} style={{ width: `${GOAL.progress}%` }} />
+          <div className={styles.progressFill} style={{ width: `${goal.progress}%` }} />
         </div>
-        <span className={styles.progressValue}>{GOAL.progress}%</span>
+        <span className={styles.progressValue}>{goal.progress}%</span>
       </div>
     </section>
   )

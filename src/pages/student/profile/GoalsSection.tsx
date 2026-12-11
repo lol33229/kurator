@@ -5,19 +5,20 @@ import { AddButton, EditCard, ErrorText, Field, RemoveButton, Select, TextInput,
 import editStyles from '@/pages/profile/ProfileEdit.module.css'
 import { Progress, Section } from '@/pages/profile/ProfileParts'
 import { isGoodProgress } from '@/pages/profile/progress'
-import { GOALS, type Goal } from './profileData'
+import type { Goal } from './profileData'
 import styles from './StudentProfile.module.css'
 
 type GoalErrors = Record<string, { title?: string; directions?: string }>
 
 // Описание новой цели собираем из срока и направлений
-const describe = (goal: Goal) => goal.description ?? `Срок — ${goal.term}. ${goal.directions.join(', ')}`
+const describe = (goal: Goal) =>
+  goal.description ?? [`Срок — ${goal.term}`, goal.directions.join(', ')].filter(Boolean).join('. ')
 
 const emptyGoal = (): Goal => ({ id: `new-${Date.now()}`, title: '', term: GOAL_TERMS[1], directions: [], progress: 0 })
 
-export function GoalsSection() {
-  const [goals, setGoals] = useState(GOALS)
-  const [draft, setDraft] = useState(GOALS)
+export function GoalsSection({ initial }: { initial: Goal[] }) {
+  const [goals, setGoals] = useState(initial)
+  const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<GoalErrors>({})
   const [listError, setListError] = useState<string>()

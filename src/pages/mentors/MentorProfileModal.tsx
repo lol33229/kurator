@@ -2,7 +2,17 @@ import { useId } from 'react'
 import { Modal } from '@/shared/ui/Modal/Modal'
 import { CompatRing } from './CompatRing'
 import { CompareButton, Initials, Reasons, SendButton, SkillTags, type MentorActions } from './MentorResultCard'
-import { capitalize, formatDurations, formatExperience, formatPrice, formatReviews, plural, type SearchMentor } from './data'
+import {
+  capitalize,
+  formatDurations,
+  formatExperience,
+  formatPrice,
+  formatRating,
+  formatReviews,
+  formatWorkplace,
+  plural,
+  type SearchMentor,
+} from './data'
 import styles from './MentorProfileModal.module.css'
 
 // Профиль наставника глазами менти
@@ -17,7 +27,7 @@ export function MentorProfileModal({ mentor, actions, onClose }: { mentor: Searc
     ['Продолжительность', formatDurations(mentor)],
     ['Стоимость', formatPrice(mentor)],
     ['Город', mentor.city],
-    ['Рейтинг', `★ ${mentor.rating} (${formatReviews(mentor.reviews)})`],
+    ['Рейтинг', `${formatRating(mentor)} (${formatReviews(mentor.reviews)})`],
   ]
 
   return (
@@ -31,7 +41,7 @@ export function MentorProfileModal({ mentor, actions, onClose }: { mentor: Searc
             {mentor.name}
           </h2>
           <p className={styles.position}>
-            {mentor.position} · {mentor.company}
+            {formatWorkplace(mentor)}
           </p>
           <SkillTags skills={mentor.skills} className={styles.tags} />
         </div>

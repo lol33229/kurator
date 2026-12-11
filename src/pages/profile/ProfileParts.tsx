@@ -185,6 +185,7 @@ export function HistorySection({ items, currentLabel, historyPath }: HistorySect
       action={{ to: historyPath, label: 'Вся история', icon: 'next' }}
       className={styles.history}
     >
+      {items.length === 0 && <p className={styles.subtitle}>Пар пока нет</p>}
       <ul className={styles.rows}>
         {items.map((item) => (
           <li key={item.id} className={styles.historyRow}>
@@ -237,21 +238,24 @@ type ReviewsSectionProps = {
 }
 
 export function ReviewsSection({ subtitle, reviews, reviewsPath }: ReviewsSectionProps) {
-  const average = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length
+  const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0
   return (
     <Section
       title="Отзывы"
       subtitle={subtitle}
       action={{ to: reviewsPath, label: 'Все отзывы', icon: 'next' }}
       aside={
+        reviews.length > 0 && (
         <p className={styles.average}>
           <img src={starLarge} alt="" width={30} height={30} />
           <span className={styles.hidden}>Средняя оценка: </span>
           {average.toFixed(1).replace('.', ',')}
         </p>
+        )
       }
       className={styles.reviews}
     >
+      {reviews.length === 0 && <p className={styles.subtitle}>Отзывов пока нет</p>}
       <ul className={styles.rows}>
         {reviews.map((review) => (
           <li key={review.id} className={styles.reviewRow}>

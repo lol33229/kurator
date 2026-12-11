@@ -14,6 +14,8 @@ import {
 import editStyles from '@/pages/profile/ProfileEdit.module.css'
 import { Section, SkillPairs } from '@/pages/profile/ProfileParts'
 import { EXPERIENCE, MENTORSHIP, PROJECTS, type Job } from './mentorProfileData'
+
+type Mentorship = typeof MENTORSHIP
 import styles from './MentorProfile.module.css'
 
 type Tab = 'projects' | 'achievements'
@@ -95,10 +97,10 @@ function validateJobs(jobs: Job[]) {
   return errors
 }
 
-export function ExperienceSection() {
+export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = PROJECTS }: { initialJobs?: Job[]; initialProjects?: Project[] }) {
   const [tab, setTab] = useState<Tab>('projects')
-  const [jobs, setJobs] = useState(EXPERIENCE)
-  const [projects, setProjects] = useState<Project[]>(PROJECTS)
+  const [jobs, setJobs] = useState(initialJobs)
+  const [projects, setProjects] = useState<Project[]>(initialProjects)
   const [files, setFiles] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
   const [draftJobs, setDraftJobs] = useState(jobs)
@@ -315,9 +317,9 @@ export function ExperienceSection() {
   )
 }
 
-export function MentorshipSection() {
-  const [data, setData] = useState(MENTORSHIP)
-  const [draft, setDraft] = useState(MENTORSHIP)
+export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorship }) {
+  const [data, setData] = useState(initial)
+  const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<{ directions?: string; levels?: string }>({})
   const title = 'Наставничество'

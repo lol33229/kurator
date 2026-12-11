@@ -59,6 +59,10 @@
   background: rgb(255 190 92 / 70%);
 }
 
+.pillGray {
+  background: rgb(0 0 0 / 6%);
+}
+
 @media (max-width: 640px) {
   .card {
     border-radius: 32px;

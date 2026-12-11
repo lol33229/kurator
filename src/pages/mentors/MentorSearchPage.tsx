@@ -1,15 +1,18 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import searchIcon from '@/assets/search/search.svg'
 import botIcon from '@/assets/search/bot.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { STUDENT } from '@/pages/student/data'
+import { useMenteeMe } from '@/pages/student/useMenteeMe'
+import { listRequests, requestState, sendRequest } from '@/shared/api/mentoring'
+import { Toast } from '@/shared/ui/Toast/Toast'
 import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
 import { CompareBar, CompareLimitWarning } from './CompareBar'
 import { CompareModal } from './CompareModal'
 import { MentorProfileModal } from './MentorProfileModal'
 import { MentorResultCard, type MentorActions } from './MentorResultCard'
-import { MAX_COMPARE, SEARCH_MENTORS, plural, type SearchMentor } from './data'
+import { useMentorCatalog } from './backendMentors'
+import { MAX_COMPARE, plural, type SearchMentor } from './data'
 import { DEFAULT_FILTERS, type Filters } from './filters'
 import { SearchFilters } from './SearchFilters'
 import styles from './MentorSearch.module.css'
@@ -40,7 +43,8 @@ function matches(mentor: SearchMentor, filters: Filters, query: string) {
     mentor.hoursPerWeek >= filters.hours &&
     (filters.duration === 0 || mentor.durations.includes(filters.duration)) &&
     (mentor.price ?? 0) <= filters.maxPrice &&
-    mentor.rating >= filters.minRating &&
+    // Без отзывов показываем, пока фильтр рейтинга не включён
+    (mentor.rating === 0 ? filters.minRating <= 1 : mentor.rating >= filters.minRating) &&
     mentor.compatibility >= filters.minCompatibility
   )
 }
@@ -64,18 +68,42 @@ export function MentorSearchPage() {
   const [compareOpen, setCompareOpen] = useState(false)
   const [profileId, setProfileId] = useState<string | null>(null)
 
+  const [toast, setToast] = useState<string | null>(null)
+  const hideToast = useCallback(() => setToast(null), [])
+  const me = useMenteeMe()
+
+  // Менторы с бэкенда (или примеры, если не вошли)
+  const catalog = useMentorCatalog()
+  const fromBackend = catalog.source === 'backend'
+
+  // Уже отправленные заявки отмечаем сразу
+  useEffect(() => {
+    if (!fromBackend) return
+    let alive = true
+    listRequests()
+      .then((list) => {
+        if (!alive) return
+        const active = list.filter((request) => requestState(request) !== 'declined').map((request) => request.mentorId)
+        setSent((current) => [...new Set([...current, ...active])])
+      })
+      .catch(() => undefined)
+    return () => {
+      alive = false
+    }
+  }, [fromBackend])
+
   // Совместимость и «Почему подходит?» от ИИ; пока сервис молчит — примерные из данных
-  const ai = useAiMatches()
+  const ai = useAiMatches(catalog.source === 'loading' ? null : catalog.profiles)
   const mentors = useMemo(
     () =>
-      SEARCH_MENTORS.map((mentor) => {
+      catalog.mentors.map((mentor) => {
         if (ai.status !== 'ready') return mentor
         const match = ai.byId.get(mentor.id)
         // Сервис отсеял по бюджету или языку — не подходит совсем
         if (!match) return { ...mentor, compatibility: 0, reasons: [] }
         return { ...mentor, compatibility: match.score, reasons: match.reasons.length ? match.reasons : mentor.reasons }
       }),
-    [ai],
+    [ai, catalog.mentors],
   )
 
   const results = useMemo(
@@ -86,7 +114,19 @@ export function MentorSearchPage() {
   const comparedMentors = compared.map((id) => mentors.find((mentor) => mentor.id === id)).filter((mentor) => mentor !== undefined)
   const profileMentor = mentors.find((mentor) => mentor.id === profileId)
 
-  const send = (id: string) => setSent((list) => (list.includes(id) ? list : [...list, id]))
+  const markSent = (id: string) => setSent((list) => (list.includes(id) ? list : [...list, id]))
+  const send = (id: string) => {
+    if (sent.includes(id)) return
+    markSent(id)
+    if (!fromBackend) return
+    // Срока в карточке нет — просим наставничество на 3 месяца
+    sendRequest(id, 3)
+      .then(() => setToast('Заявка отправлена наставнику'))
+      .catch(() => {
+        setSent((list) => list.filter((item) => item !== id))
+        setToast('Не получилось отправить заявку, попробуйте ещё раз')
+      })
+  }
   const removeFromCompare = (id: string) => setCompared((list) => list.filter((item) => item !== id))
   const toggleCompare = (id: string) => {
     if (compared.includes(id)) return removeFromCompare(id)
@@ -109,7 +149,7 @@ export function MentorSearchPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <UserHeader name={me.shortName} roleLabel="менти" avatar={me.avatar} profilePath="/student/profile" />
       <main className={styles.main}>
         <h1 className={styles.title}>Подбор ментора</h1>
         <p className={styles.subtitle}>
@@ -153,7 +193,7 @@ export function MentorSearchPage() {
               <span className={styles.aiIcon}>
                 <img src={botIcon} alt="" width={15} height={15} />
               </span>
-              {ai.status === 'loading'
+              {ai.status === 'loading' || catalog.source === 'loading'
                 ? 'ИИ подбирает наставников под вашу анкету…'
                 : count > 0
                   ? `ИИ подобрал ${count} ${plural(count, 'наставника', 'наставников', 'наставников')} под вашу анкету`
@@ -194,6 +234,7 @@ export function MentorSearchPage() {
         <CompareModal mentors={comparedMentors} sent={sent} onSend={send} onRemove={removeFromCompare} onClose={closeCompare} />
       )}
       {profileMentor && <MentorProfileModal mentor={profileMentor} actions={actionsFor(profileMentor)} onClose={closeProfile} />}
+      {toast && <Toast message={toast} onHide={hideToast} />}
     </div>
   )
 }

@@ -4,7 +4,7 @@ import plusIcon from '@/assets/icons/plus.svg'
 import { Calendar } from '@/shared/ui/Calendar/Calendar'
 import { CardHead } from '@/shared/ui/DashboardCard/DashboardCard'
 import cardStyles from '@/shared/ui/DashboardCard/DashboardCard.module.css'
-import { CALENDAR_START, EVENTS, MENTEES, type MenteeRequest } from './data'
+import type { MenteeRequest, MenteeRow, MentorEvent } from './data'
 import { useMenteeMatches } from './matchProfiles'
 import styles from './MentorHomePage.module.css'
 
@@ -36,21 +36,27 @@ export function RequestsCard({ requests, onAnswer }: RequestsCardProps) {
                 <img className={styles.photo} src={request.photo} alt="" width={60} height={60} />
                 <div>
                   <p className={styles.requestName}>
-                    <Link to={`/mentor/requests/${request.id}`} className={styles.personLink}>
-                      {request.name}
-                    </Link>
+                    {request.backend ? (
+                      request.name
+                    ) : (
+                      <Link to={`/mentor/requests/${request.id}`} className={styles.personLink}>
+                        {request.name}
+                      </Link>
+                    )}
                   </p>
                   <p className={styles.requestPosition}>{request.position}</p>
                   <p className={styles.requestGoal}>Цель: {request.goal}</p>
                 </div>
                 <div className={styles.requestActions}>
-                  <span
-                    className={`${cardStyles.pill} ${
-                      compatibility >= HIGH_COMPATIBILITY ? cardStyles.pillGreen : cardStyles.pillOrange
-                    } ${styles.compat}`}
-                  >
-                    {compatibility}% совместимости
-                  </span>
+                  {compatibility !== null && (
+                    <span
+                      className={`${cardStyles.pill} ${
+                        compatibility >= HIGH_COMPATIBILITY ? cardStyles.pillGreen : cardStyles.pillOrange
+                      } ${styles.compat}`}
+                    >
+                      {compatibility}% совместимости
+                    </span>
+                  )}
                   <button type="button" className={styles.accept} onClick={() => onAnswer(request.id, true)}>
                     Принять
                   </button>
@@ -67,13 +73,13 @@ export function RequestsCard({ requests, onAnswer }: RequestsCardProps) {
   )
 }
 
-const MARKED_DATES = new Set(EVENTS.map((event) => event.date))
-
-export function ScheduleCard() {
+export function ScheduleCard({ events, calendarStart }: { events: MentorEvent[]; calendarStart: Date }) {
+  const marked = new Set(events.map((event) => event.date))
   return (
     <section className={`${cardStyles.card} ${styles.scheduleCard}`} aria-labelledby="mentor-events">
       <div className={styles.calendarColumn}>
-        <Calendar initialMonth={CALENDAR_START} markedDates={MARKED_DATES} compact />
+        {/* Месяц календарь берёт при появлении: пришли данные — показываем заново */}
+        <Calendar key={calendarStart.toISOString()} initialMonth={calendarStart} markedDates={marked} compact />
         <Link to="/mentor/events" className={styles.createButton}>
           <img src={plusIcon} alt="" width={16} height={16} />
           Создать встречу
@@ -83,8 +89,9 @@ export function ScheduleCard() {
         <h2 id="mentor-events" className={`${cardStyles.cardTitle} ${styles.eventsTitle}`}>
           Ближайшие события
         </h2>
+        {events.length === 0 && <p className={styles.empty}>Встреч пока нет</p>}
         <ul className={styles.events}>
-          {EVENTS.map((event) => (
+          {events.slice(0, 3).map((event) => (
             <li key={event.id}>
               <Link to="/mentor/events" className={styles.event}>
                 <span className={styles.eventDate}>
@@ -115,23 +122,28 @@ function progressLevel(progress: number) {
   return styles.progressLow
 }
 
-export function MenteesCard() {
+export function MenteesCard({ mentees }: { mentees: MenteeRow[] }) {
   return (
     <section className={`${cardStyles.card} ${styles.menteesCard}`}>
       <CardHead more={{ to: '/mentor/mentees/aleksey', label: 'Открыть страницу менти' }}>
         <h2 className={cardStyles.cardTitle}>Мои менти</h2>
       </CardHead>
+      {mentees.length === 0 && <p className={styles.empty}>Менти пока нет</p>}
       <ul className={styles.mentees}>
-        {MENTEES.map((mentee) => (
+        {mentees.map((mentee) => (
           <li key={mentee.id} className={styles.mentee}>
             <div className={styles.menteePerson}>
               <img className={styles.photo} src={mentee.photo} alt="" width={60} height={60} />
               <div>
                 <p className={styles.menteeName}>
                   {/* Ссылка растянута на всю строку менти */}
-                  <Link to={`/mentor/mentees/${mentee.id}`} className={`${styles.personLink} ${styles.rowLink}`}>
-                    {mentee.name}
-                  </Link>
+                  {mentee.backend ? (
+                    mentee.name
+                  ) : (
+                    <Link to={`/mentor/mentees/${mentee.id}`} className={`${styles.personLink} ${styles.rowLink}`}>
+                      {mentee.name}
+                    </Link>
+                  )}
                 </p>
                 <p className={styles.menteeGoal}>{mentee.goal}</p>
               </div>

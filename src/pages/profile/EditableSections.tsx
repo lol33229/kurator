@@ -224,6 +224,8 @@ export type AvailabilityData = {
   timezone: string
   formats: string[]
   city: string
+  // Часов в неделю из анкеты, если есть
+  hours?: string
   // Только у ментора
   priceModel?: string
   price?: string
@@ -332,8 +334,9 @@ export function AvailabilitySection({ subtitle, initial }: { subtitle: string; i
     ? formats.map((format) => (format === 'офлайн' ? `офлайн (${data.city})` : format)).join(', ')
     : formats.join(', ')
   const rows = [
-    { icon: calendarIcon, label: 'Дни', value: data.days.join(', ') },
-    { icon: clockIcon, label: 'Время', value: `${data.from} - ${data.to} (${data.timezone})` },
+    { icon: calendarIcon, label: 'Дни', value: data.days.join(', ') || 'Не указано' },
+    { icon: clockIcon, label: 'Время', value: data.from && data.to ? `${data.from} - ${data.to} (${data.timezone})` : 'Не указано' },
+    ...(data.hours ? [{ icon: clockIcon, label: 'Нагрузка', value: data.hours }] : []),
     { icon: videoIcon, label: 'Формат', value: formatText.charAt(0).toUpperCase() + formatText.slice(1) },
     ...(withPrice ? [{ icon: rubleIcon, label: 'Модель стоимости и цена', value: priceLabel(data) }] : []),
   ]
