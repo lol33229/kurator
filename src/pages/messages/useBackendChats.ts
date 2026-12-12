@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createMeeting,
+  getMentee,
   getMentor,
   isActive,
   isLoggedIn,
@@ -45,9 +46,11 @@ const toMessage = (message: BackendMessage, me: string | undefined): ChatMessage
 async function toChat(conversation: Conversation, index: number): Promise<Chat> {
   const me = myId()
   const iAmMentee = conversation.menteeId === me
-  // Ментору бэкенд пока не отдаёт анкету менти, поэтому имени нет
   const mentor = iAmMentee ? await getMentor(conversation.mentorId).catch(() => null) : null
-  const name = mentor ? `${mentor.firstName} ${mentor.lastName}`.trim() : iAmMentee ? 'Наставник' : 'Менти'
+  // Ментору — имя менти из его карточки
+  const mentee = iAmMentee ? null : await getMentee(conversation.menteeId).catch(() => null)
+  const menteeFull = mentee?.firstName ? `${mentee.firstName} ${mentee.lastName ?? ''}`.trim() : null
+  const name = mentor ? `${mentor.firstName} ${mentor.lastName}`.trim() : (menteeFull ?? (iAmMentee ? 'Наставник' : 'Менти'))
   const messages = await listMessages(conversation.id).catch(() => [])
   return {
     id: conversation.id,

@@ -3,7 +3,7 @@ import { HistorySection, ProfileLayout, ReviewsSection } from '@/pages/profile/P
 import { useMenteeMe } from '@/pages/student/useMenteeMe'
 import { GoalsSection } from './GoalsSection'
 import styles from './StudentProfile.module.css'
-import { useStudentProfile } from './useStudentProfile'
+import { saveStudentAvailability, useStudentProfile } from './useStudentProfile'
 
 // Профиль менти
 export function StudentProfilePage() {
@@ -21,7 +21,9 @@ export function StudentProfilePage() {
           <PersonalSection subtitle="Основная информация о вас, которая видна наставникам" photo={profile.photo} initial={profile.personal} />
           <SkillsSection skills={profile.skills} />
           <GoalsSection initial={profile.goals} />
-          <AvailabilitySection subtitle="Когда вам удобно взаимодействовать с наставником" initial={profile.availability} />
+          <AvailabilitySection subtitle="Когда вам удобно взаимодействовать с наставником" initial={profile.availability}
+            onSave={profile.backend ? saveStudentAvailability : undefined}
+          />
           <HistorySection items={profile.history} currentLabel="Текущий наставник" historyPath="/student/history" />
           <ReviewsSection subtitle="Отзывы от ваших наставников" reviews={profile.reviews} reviewsPath="/student/reviews" />
         </>

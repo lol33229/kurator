@@ -244,8 +244,17 @@ function priceLabel(data: AvailabilityData) {
 
 type AvailabilityErrors = Partial<Record<'days' | 'time' | 'formats' | 'price', string>>
 
-export function AvailabilitySection({ subtitle, initial }: { subtitle: string; initial: AvailabilityData }) {
+type AvailabilitySectionProps = {
+  subtitle: string
+  initial: AvailabilityData
+  // Сохранение на сервер; без него правки живут только на экране
+  onSave?: (data: AvailabilityData) => Promise<void>
+}
+
+export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilitySectionProps) {
   const [data, setData] = useState(initial)
+  const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState<string>()
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<AvailabilityErrors>({})
@@ -253,10 +262,12 @@ export function AvailabilitySection({ subtitle, initial }: { subtitle: string; i
   const startEditing = () => {
     setDraft(data)
     setErrors({})
+    setSaveError(undefined)
     setEditing(true)
   }
 
-  const save = () => {
+  const save = async () => {
+    if (saving) return
     const next: AvailabilityErrors = {}
     if (draft.days.length === 0) next.days = 'Выберите хотя бы один день'
     if (!draft.from || !draft.to || draft.from >= draft.to) next.time = 'Время окончания должно быть позже начала'
@@ -265,7 +276,20 @@ export function AvailabilitySection({ subtitle, initial }: { subtitle: string; i
     setErrors(next)
     if (Object.keys(next).length > 0) return
     // Дни храним в порядке недели
-    setData({ ...draft, days: WEEKDAYS.filter((day) => draft.days.includes(day)), city: draft.city.trim() })
+    const result = { ...draft, days: WEEKDAYS.filter((day) => draft.days.includes(day)), city: draft.city.trim() }
+    if (onSave) {
+      setSaving(true)
+      setSaveError(undefined)
+      try {
+        await onSave(result)
+      } catch {
+        setSaveError('Не получилось сохранить, попробуйте ещё раз')
+        return
+      } finally {
+        setSaving(false)
+      }
+    }
+    setData(result)
     setEditing(false)
   }
 
@@ -325,6 +349,7 @@ export function AvailabilitySection({ subtitle, initial }: { subtitle: string; i
             </>
           )}
         </div>
+        <ErrorText>{saveError}</ErrorText>
       </EditCard>
     )
   }

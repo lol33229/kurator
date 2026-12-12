@@ -3,12 +3,15 @@ import { useCallback, useEffect, useState } from 'react'
 import {
   acceptRequest,
   emailName,
+  getMentee,
   getMyMentorProfile,
   isActive,
   isLoggedIn,
   listCalendar,
   listMentorships,
   listRequests,
+  menteeName,
+  type MenteeCard,
   rejectRequest,
   requestState,
   shortName,
@@ -44,7 +47,7 @@ const time = (date: Date) => date.toLocaleTimeString('ru-RU', { hour: '2-digit',
 const isoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
-// Бэкенд пока не отдаёт ментору анкету менти — показываем то, что есть в заявке
+// Если карточка менти не загрузилась
 const MENTEE_NAME = 'Новый менти'
 
 async function load(): Promise<MentorHome> {
@@ -56,6 +59,11 @@ async function load(): Promise<MentorHome> {
     // Бэкенд отдаёт календарь не больше чем за 90 суток
     listCalendar(now, new Date(now.getTime() + 89 * DAY)).catch(() => []),
   ])
+  // Карточки менти из заявок и пар — для имён и целей
+  const ids = [...new Set([...requests.map((item) => item.menteeId), ...mentorships.map((item) => item.menteeId)])]
+  const cards = new Map<string, MenteeCard | null>(
+    await Promise.all(ids.map(async (id) => [id, await getMentee(id).catch(() => null)] as const)),
+  )
   const firstName = profile?.personal.firstName ?? MENTOR.firstName
   const name = profile ? shortName(profile.personal.firstName, profile.personal.lastName) : MENTOR.shortName
 
@@ -84,11 +92,12 @@ async function load(): Promise<MentorHome> {
     const start = Date.parse(pair.startsAt)
     const progress = Math.round(Math.min(1, Math.max(0, (now.getTime() - start) / (Date.parse(pair.plannedEndsAt) - start))) * 100)
     const next = nextByPair.get(pair.id)
-    const label = `Менти ${index + 1}`
+    const card = cards.get(pair.menteeId) ?? null
+    const label = menteeName(card) ?? `Менти ${index + 1}`
     return {
       id: pair.id,
       name: label,
-      goal: `Наставничество на ${pair.durationMonths} мес.`,
+      goal: card?.goals?.[0]?.text ?? `Наставничество на ${pair.durationMonths} мес.`,
       nextMeeting: next ? `${next.getDate()} ${MONTHS[next.getMonth()]}, ${time(next)}` : null,
       progress,
       photo: avatarFor(label),
@@ -104,15 +113,19 @@ async function load(): Promise<MentorHome> {
     requests: requests
       .filter((request) => requestState(request) === 'pending')
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .map((request) => ({
-        id: request.id,
-        name: MENTEE_NAME,
-        position: `На ${request.durationMonths} мес.`,
-        goal: request.message || 'не указана',
-        compatibility: null,
-        photo: avatarFor(MENTEE_NAME),
-        backend: true,
-      })),
+      .map((request) => {
+        const card = cards.get(request.menteeId) ?? null
+        const label = menteeName(card) ?? MENTEE_NAME
+        return {
+          id: request.id,
+          name: label,
+          position: `На ${request.durationMonths} мес.`,
+          goal: request.message || card?.goals?.[0]?.text || 'не указана',
+          compatibility: null,
+          photo: avatarFor(label, card?.photoUrl),
+          backend: true,
+        }
+      }),
     mentees,
     events,
     calendarStart: events[0] ? new Date(events[0].date) : new Date(now.getFullYear(), now.getMonth(), 1),

@@ -1,11 +1,20 @@
-import { availability, formatChips, pairHistory, personal, useProfileData } from '@/pages/profile/backendProfile'
+import {
+  availability,
+  formatChips,
+  fromBackendAvailability,
+  pairHistory,
+  personal,
+  toBackendAvailability,
+  useProfileData,
+} from '@/pages/profile/backendProfile'
 import type { AvailabilityData, PersonalData } from '@/pages/profile/EditableSections'
 import type { HistoryItem, Review, SkillLevel } from '@/pages/profile/ProfileParts'
-import { getMenteeProfile, isActive, listMentorships, pairProgress, shortName } from '@/shared/api/mentoring'
+import { getMenteeProfile, isActive, listMentorships, pairProgress, patchMenteeProfile, shortName } from '@/shared/api/mentoring'
 import { avatarFor } from '@/shared/lib/avatar'
 import { AVAILABILITY, GOALS, HISTORY, PROFILE, REVIEWS, SKILLS, type Goal } from './profileData'
 
 export type StudentProfile = {
+  backend: boolean
   shortName: string
   headerAvatar: string
   photo: string
@@ -17,7 +26,7 @@ export type StudentProfile = {
   reviews: Review[]
 }
 
-const DEMO: StudentProfile = { ...PROFILE, skills: SKILLS, goals: GOALS, availability: AVAILABILITY, history: HISTORY, reviews: REVIEWS }
+const DEMO: StudentProfile = { backend: false, ...PROFILE, skills: SKILLS, goals: GOALS, availability: AVAILABILITY, history: HISTORY, reviews: REVIEWS }
 
 async function load(): Promise<StudentProfile> {
   const [profile, pairs] = await Promise.all([getMenteeProfile(), listMentorships()])
@@ -33,6 +42,7 @@ async function load(): Promise<StudentProfile> {
     progress: pair ? pairProgress(pair) : 0,
   }))
   return {
+    backend: true,
     shortName: shortName(firstName, lastName),
     headerAvatar: avatar,
     photo: avatar,
@@ -52,6 +62,7 @@ async function load(): Promise<StudentProfile> {
       formats: formatChips(profile.format.name),
       city: profile.personal.city.name,
       hours: profile.weeklyAvailability.name,
+      ...fromBackendAvailability(profile.availability),
     }),
     history: await pairHistory(pairs, goals[0]?.title ?? 'не указана'),
     // Отзывов на бэкенде пока нет
@@ -60,3 +71,8 @@ async function load(): Promise<StudentProfile> {
 }
 
 export const useStudentProfile = () => useProfileData(load, DEMO)
+
+// Сохраняем расписание менти на сервер
+export async function saveStudentAvailability(data: AvailabilityData) {
+  await patchMenteeProfile({ availability: await toBackendAvailability(data) })
+}

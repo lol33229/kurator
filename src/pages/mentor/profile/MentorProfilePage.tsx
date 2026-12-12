@@ -4,7 +4,7 @@ import { emailName } from '@/shared/api/mentoring'
 import { avatarFor } from '@/shared/lib/avatar'
 import styles from './MentorProfile.module.css'
 import { ExperienceSection, MentorshipSection } from './MentorProfileSections'
-import { useMentorProfile } from './useMentorProfile'
+import { saveMentorAvailability, useMentorProfile } from './useMentorProfile'
 
 // Профиль ментора
 export function MentorProfilePage() {
@@ -21,7 +21,9 @@ export function MentorProfilePage() {
           <PersonalSection subtitle="Основная информация о вас, которая видна менти" photo={profile.photo} initial={profile.personal} />
           <SkillsSection skills={profile.skills} />
           <ExperienceSection initialJobs={profile.jobs} initialProjects={profile.projects} />
-          <AvailabilitySection subtitle="Когда вам удобно взаимодействовать с менти" initial={profile.availability} />
+          <AvailabilitySection subtitle="Когда вам удобно взаимодействовать с менти" initial={profile.availability}
+            onSave={profile.backend ? saveMentorAvailability : undefined}
+          />
           <MentorshipSection initial={profile.mentorship} />
           <HistorySection items={profile.history} currentLabel="Текущий менти" historyPath="/mentor/history" />
           <ReviewsSection subtitle="Отзывы от ваших менти" reviews={profile.reviews} reviewsPath="/mentor/reviews" />

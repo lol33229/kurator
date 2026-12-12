@@ -76,6 +76,33 @@ export function getMentor(id: string) {
   return promise
 }
 
+// ---------- Карточка менти для ментора ----------
+
+// limited — до пары (только имя), related — после пары (с фамилией и фото)
+export type MenteeCard = {
+  visibility: 'limited' | 'related'
+  userId: string
+  firstName: string | null
+  lastName?: string | null
+  photoUrl?: string | null
+  goals: { id: string; text: string; deadline: Lookup | null; directions: Lookup[] }[] | null
+}
+
+const menteeCache = new Map<string, Promise<MenteeCard>>()
+export function getMentee(id: string) {
+  let promise = menteeCache.get(id)
+  if (!promise) {
+    promise = api<MenteeCard>(`/mentees/${id}`)
+    promise.catch(() => menteeCache.delete(id))
+    menteeCache.set(id, promise)
+  }
+  return promise
+}
+
+// Имя менти: «Дарья О.» или «Дарья»; null, если карточки нет
+export const menteeName = (card: MenteeCard | null) =>
+  card?.firstName ? shortName(card.firstName, card.lastName ?? '') : null
+
 // ---------- Заявки ----------
 
 export type MentorshipRequest = {
@@ -84,7 +111,7 @@ export type MentorshipRequest = {
   mentorId: string
   durationMonths: number
   message: string | null
-  status: number
+  status: 'pending' | 'accepted' | 'rejected' | 'cancelled'
   createdAt: string
   decidedAt: string | null
   decisionReason: string | null
@@ -93,8 +120,9 @@ export type MentorshipRequest = {
 
 // Числовые статусы в схеме без расшифровки, поэтому смотрим на поля
 export type RequestState = 'pending' | 'accepted' | 'declined'
+// Отклонённые и отменённые заявки для экрана одинаково неактивны
 export const requestState = (request: MentorshipRequest): RequestState =>
-  request.mentorshipId ? 'accepted' : request.decidedAt ? 'declined' : 'pending'
+  request.status === 'pending' || request.status === 'accepted' ? request.status : 'declined'
 
 export const listRequests = () => listAll<MentorshipRequest>('/mentorship-requests')
 
@@ -103,8 +131,12 @@ export const sendRequest = (mentorId: string, durationMonths: number, message?: 
 
 export const getRequest = (id: string) => api<MentorshipRequest>(`/mentorship-requests/${id}`)
 
-export const acceptRequest = (id: string) =>
-  api<{ request: MentorshipRequest; mentorship: Mentorship }>(`/mentorship-requests/${id}/accept`, { method: 'POST' })
+export async function acceptRequest(id: string) {
+  const result = await api<{ request: MentorshipRequest; mentorship: Mentorship }>(`/mentorship-requests/${id}/accept`, { method: 'POST' })
+  // После пары бэкенд открывает фамилию и фото — старую карточку забываем
+  menteeCache.delete(result.request.menteeId)
+  return result
+}
 
 export const rejectRequest = (id: string, reason?: string) =>
   api<MentorshipRequest>(`/mentorship-requests/${id}/reject`, { method: 'POST', body: { reason } })
@@ -122,11 +154,11 @@ export type Mentorship = {
   startsAt: string
   durationMonths: number
   plannedEndsAt: string
-  status: number
+  status: 'active' | 'completed' | 'terminated'
   endedAt: string | null
 }
 
-export const isActive = (mentorship: Mentorship) => mentorship.endedAt === null
+export const isActive = (mentorship: Mentorship) => mentorship.status === 'active'
 
 export const listMentorships = () => listAll<Mentorship>('/mentorships')
 
@@ -140,18 +172,23 @@ export function pairProgress(pair: Mentorship, now = Date.now()) {
 
 // ---------- Встречи ----------
 
+export type MeetingStatus = 'scheduled' | 'completed' | 'cancelled' | 'missed'
+
 export type CalendarMeeting = {
   mentorshipId: string
   entityId: string
   startsAt: string
   endsAt: string
-  status: number
+  status: MeetingStatus
   kind: string | null
   title: string | null
 }
 
-export const listCalendar = (from: Date, to: Date) =>
-  listAll<CalendarMeeting>(`/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`)
+// Отменённые встречи в календаре не показываем
+export const listCalendar = async (from: Date, to: Date) =>
+  (
+    await listAll<CalendarMeeting>(`/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`)
+  ).filter((meeting) => meeting.status !== 'cancelled')
 
 export type Meeting = {
   id: string
@@ -159,7 +196,7 @@ export type Meeting = {
   startsAt: string
   endsAt: string
   locationOrUrl: string | null
-  status: number
+  status: MeetingStatus
 }
 
 export const createMeeting = (mentorshipId: string, startsAt: Date, endsAt: Date, locationOrUrl?: string) =>
@@ -191,6 +228,16 @@ export const sendMessage = (conversationId: string, body: string) =>
 
 // ---------- Мой профиль ----------
 
+// Расписание в профиле: дни, время, пояс, форматы
+export type BackendAvailability = {
+  days: string[]
+  startTime: string
+  endTime: string
+  timeZoneId: string
+  formats: string[]
+  meetingCity: Lookup | null
+}
+
 export type MenteeProfile = {
   userId: string
   personal: {
@@ -210,6 +257,7 @@ export type MenteeProfile = {
   tasks: Lookup[]
   format: Lookup
   weeklyAvailability: Lookup
+  availability: BackendAvailability | null
   budgetFrom: string | null
   budgetTo: string | null
   goals: { id: string; text: string; deadline: Lookup; directions: Lookup[] }[]
@@ -234,6 +282,7 @@ export type MyMentorProfile = {
   directionIds: string[]
   formatId: string | null
   availabilityId: string | null
+  availability: BackendAvailability | null
   pricingModelId: string | null
   price: string | null
   hasFreeTrial: boolean
@@ -241,6 +290,16 @@ export type MyMentorProfile = {
 }
 
 export const getMyMentorProfile = () => api<MyMentorProfile>('/me/mentor-profile')
+
+// Частичное обновление профиля: меняются только переданные поля
+export const patchMentorProfile = (body: object) => api<MyMentorProfile>('/me/mentor-profile', { method: 'PATCH', body })
+
+export async function patchMenteeProfile(body: object) {
+  const profile = await api<MenteeProfile>('/me/mentee-profile', { method: 'PATCH', body })
+  // Обновляем общий кэш, чтобы другие страницы видели новые данные
+  menteeProfile = Promise.resolve(profile)
+  return profile
+}
 
 // «Анна С.» из имени и фамилии
 export const shortName = (firstName: string, lastName: string) =>

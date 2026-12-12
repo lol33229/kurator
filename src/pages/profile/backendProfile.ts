@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getMentor, isActive, isLoggedIn, myId, pairProgress, shortName, type Mentorship } from '@/shared/api/mentoring'
+import { catalogId, loadCatalog } from '@/shared/api/catalogs'
+import { getMentee, getMentor, menteeName, isActive, isLoggedIn, myId, pairProgress, shortName, type BackendAvailability, type Mentorship } from '@/shared/api/mentoring'
 import { avatarFor } from '@/shared/lib/avatar'
 import type { AvailabilityData, PersonalData } from './EditableSections'
 import type { HistoryItem } from './ProfileParts'
@@ -33,7 +34,6 @@ export const personal = (data: Partial<PersonalData> & Pick<PersonalData, 'first
   ...data,
 })
 
-// Расписания на бэкенде пока нет: дни и время пустые
 export const availability = (data: Partial<AvailabilityData>): AvailabilityData => ({
   days: [],
   from: '',
@@ -44,6 +44,67 @@ export const availability = (data: Partial<AvailabilityData>): AvailabilityData 
   ...data,
 })
 
+// ---------- Расписание: форма ↔ бэкенд ----------
+
+
+const DAYS: Record<string, string> = {
+  Пн: 'monday',
+  Вт: 'tuesday',
+  Ср: 'wednesday',
+  Чт: 'thursday',
+  Пт: 'friday',
+  Сб: 'saturday',
+  Вс: 'sunday',
+}
+
+// Пояса из формы в названия IANA, которые ждёт бэкенд
+const ZONES: Record<string, string> = {
+  'МСК −1': 'Europe/Kaliningrad',
+  МСК: 'Europe/Moscow',
+  'МСК +1': 'Europe/Samara',
+  'МСК +2': 'Asia/Yekaterinburg',
+  'МСК +3': 'Asia/Omsk',
+  'МСК +4': 'Asia/Krasnoyarsk',
+  'МСК +5': 'Asia/Irkutsk',
+  'МСК +6': 'Asia/Yakutsk',
+  'МСК +7': 'Asia/Vladivostok',
+  'МСК +8': 'Asia/Magadan',
+  'МСК +9': 'Asia/Kamchatka',
+}
+
+const FORMATS: Record<string, string> = { Онлайн: 'online', Офлайн: 'offline' }
+
+const invert = (map: Record<string, string>) => Object.fromEntries(Object.entries(map).map(([key, value]) => [value, key]))
+const ZONE_NAMES = invert(ZONES)
+const FORMAT_NAMES = invert(FORMATS)
+
+// Расписание с бэкенда → поля формы; null — расписание ещё не заполнено
+export function fromBackendAvailability(value: BackendAvailability | null): Partial<AvailabilityData> {
+  if (!value) return {}
+  return {
+    days: Object.keys(DAYS).filter((day) => value.days.includes(DAYS[day])),
+    from: value.startTime.slice(0, 5),
+    to: value.endTime.slice(0, 5),
+    timezone: ZONE_NAMES[value.timeZoneId] ?? value.timeZoneId,
+    formats: value.formats.map((format) => FORMAT_NAMES[format] ?? format),
+    ...(value.meetingCity ? { city: value.meetingCity.name } : {}),
+  }
+}
+
+// Поля формы → тело PATCH { availability }
+export async function toBackendAvailability(data: AvailabilityData) {
+  const offline = data.formats.includes('Офлайн') && data.city
+  if (offline) await loadCatalog('cities').catch(() => [])
+  return {
+    days: data.days.map((day) => DAYS[day]),
+    startTime: data.from,
+    endTime: data.to,
+    timeZoneId: ZONES[data.timezone] ?? 'Europe/Moscow',
+    formats: data.formats.map((format) => FORMATS[format]).filter(Boolean),
+    meetingCityId: offline ? (catalogId('cities', data.city) ?? null) : null,
+  }
+}
+
 // История пар: у менти — наставники, у ментора — менти без имён (бэкенд их не отдаёт)
 export function pairHistory(pairs: Mentorship[], goal: string): Promise<HistoryItem[]> {
   const me = myId()
@@ -52,15 +113,17 @@ export function pairHistory(pairs: Mentorship[], goal: string): Promise<HistoryI
     sorted.map(async (pair, index) => {
       const iAmMentor = pair.mentorId === me
       const mentor = iAmMentor ? null : await getMentor(pair.mentorId).catch(() => null)
-      const name = mentor ? shortName(mentor.firstName, mentor.lastName) : iAmMentor ? `Менти ${index + 1}` : 'Наставник'
+      const mentee = iAmMentor ? await getMentee(pair.menteeId).catch(() => null) : null
+      const name = mentor ? shortName(mentor.firstName, mentor.lastName) : iAmMentor ? (menteeName(mentee) ?? `Менти ${index + 1}`) : 'Наставник'
+      const photoUrl = mentor?.photoUrl ?? mentee?.photoUrl ?? null
       return {
         id: pair.id,
         name,
         position: mentor?.position.name ?? `Наставничество на ${pair.durationMonths} мес.`,
-        photo: avatarFor(name, mentor?.photoUrl ?? null),
+        photo: avatarFor(name, photoUrl),
         current: isActive(pair),
         period: pairPeriod(pair),
-        goal,
+        goal: mentee?.goals?.[0]?.text ?? goal,
         progress: pairProgress(pair),
       }
     }),

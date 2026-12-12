@@ -1,12 +1,21 @@
-import { availability, formatChips, pairHistory, personal, useProfileData } from '@/pages/profile/backendProfile'
+import {
+  availability,
+  formatChips,
+  fromBackendAvailability,
+  pairHistory,
+  personal,
+  toBackendAvailability,
+  useProfileData,
+} from '@/pages/profile/backendProfile'
 import type { AvailabilityData, PersonalData } from '@/pages/profile/EditableSections'
 import type { HistoryItem, Review, SkillLevel } from '@/pages/profile/ProfileParts'
 import { catalogName, loadCatalog } from '@/shared/api/catalogs'
-import { getMyMentorProfile, listMentorships, shortName } from '@/shared/api/mentoring'
+import { getMyMentorProfile, listMentorships, patchMentorProfile, shortName } from '@/shared/api/mentoring'
 import { avatarFor } from '@/shared/lib/avatar'
 import { AVAILABILITY, EXPERIENCE, HISTORY, MENTORSHIP, PROFILE, PROJECTS, REVIEWS, SKILLS, type Job } from './mentorProfileData'
 
 export type MentorProfileView = {
+  backend: boolean
   shortName: string
   headerAvatar: string
   photo: string
@@ -21,6 +30,7 @@ export type MentorProfileView = {
 }
 
 const DEMO: MentorProfileView = {
+  backend: false,
   ...PROFILE,
   skills: SKILLS,
   jobs: EXPERIENCE,
@@ -49,6 +59,7 @@ async function load(): Promise<MentorProfileView> {
   const pricing = name(profile.pricingModelId)
   const experience = name(profile.experienceId)
   return {
+    backend: true,
     shortName: shortName(firstName, lastName),
     headerAvatar: avatar,
     photo: avatar,
@@ -76,6 +87,7 @@ async function load(): Promise<MentorProfileView> {
       hours: name(profile.availabilityId),
       priceModel: PRICE_MODEL[pricing] ?? pricing,
       price: profile.price ? String(Math.round(Number(profile.price))) : '',
+      ...fromBackendAvailability(profile.availability),
     }),
     mentorship: { directions: profile.directionIds.map(name), menteeLevels: [] },
     history: await pairHistory(pairs, 'не указана'),
@@ -84,3 +96,8 @@ async function load(): Promise<MentorProfileView> {
 }
 
 export const useMentorProfile = () => useProfileData(load, DEMO)
+
+// Сохраняем расписание ментора; цену PATCH пока не принимает
+export async function saveMentorAvailability(data: AvailabilityData) {
+  await patchMentorProfile({ availability: await toBackendAvailability(data) })
+}
