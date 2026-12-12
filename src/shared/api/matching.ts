@@ -1,5 +1,6 @@
 // ИИ-подбор наставников через ML-сервис
 
+import { getSession, refreshSession } from './backend'
 import { ML_URL } from './ml'
 
 // Значения полей — как в анкетах (src/pages/onboarding/options.ts)
@@ -46,6 +47,8 @@ export type Recommendation = {
   score: number
   matched_skills: string[]
   matched_goals: string[]
+  // Вклад каждого критерия: score 0..1, weight — доля в итоге
+  factors?: { criterion: string; score: number; weight: number }[]
   // Пункты «Почему подходит?»
   reasons: string[]
 }
@@ -63,3 +66,32 @@ export async function getRecommendations(student: StudentProfile, mentors: Mento
   const data: { recommendations: Recommendation[] } = await response.json()
   return data.recommendations
 }
+
+// ---------- Подбор по данным бэкенда ----------
+
+// В анкете менти нет навыков или задач, которые знает ИИ
+export class StudentIncomplete extends Error {}
+
+// Анкеты сервис берёт из бэкенда сам по токену пользователя; бэкенд медленный, ждём дольше
+async function recommendFromBackend(path: string): Promise<Recommendation[]> {
+  const call = () =>
+    fetch(`${ML_URL}${path}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${getSession()?.accessToken ?? ''}` },
+      signal: AbortSignal.timeout(60_000),
+    })
+  let response = await call()
+  // Токен истёк — обновляем и пробуем ещё раз
+  if (response.status === 401 && (await refreshSession())) response = await call()
+  if (response.status === 422) throw new StudentIncomplete()
+  if (!response.ok) throw new Error(`ML-сервис ответил ${response.status}`)
+  const data: { recommendations: Recommendation[] } = await response.json()
+  return data.recommendations
+}
+
+// Совместимость вошедшего менти со всеми менторами
+export const getMyRecommendations = () => recommendFromBackend('/recommendations/me')
+
+// Совместимость вошедшего ментора с менти; null — навыков ментора ИИ не знает
+export const getMenteeMatch = async (menteeId: string) =>
+  (await recommendFromBackend(`/recommendations/mentees/${menteeId}`))[0] ?? null

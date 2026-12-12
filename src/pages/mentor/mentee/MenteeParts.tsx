@@ -4,8 +4,7 @@ import chartIcon from '@/assets/icons/chart-mixed.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
 import { SkillPairs } from '@/pages/profile/ProfileParts'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
-import { MENTOR } from '../data'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { LEVELS, type MenteeDetails } from './menteeData'
 import styles from './MenteeDetails.module.css'
 
@@ -26,12 +25,7 @@ type MenteeLayoutProps = {
 export function MenteeLayout({ crumb, mentee, badge, aside, lower, children }: MenteeLayoutProps) {
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader
-        name={MENTOR.shortName}
-        roleLabel="ментор"
-        avatar={MENTOR.avatar}
-        profilePath="/mentor/profile"
-      />
+      <AppHeader />
       <main className={[styles.main, lower && styles.lower].filter(Boolean).join(' ')}>
         <nav className={styles.crumbs} aria-label="Навигация">
           <Link to={crumb.to}>{crumb.label}</Link>

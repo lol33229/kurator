@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import calendarIcon from '@/assets/icons/calendar-small.svg'
 import chevronRight from '@/assets/icons/chevron-right.svg'
@@ -8,30 +8,24 @@ import starIcon from '@/assets/icons/star.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
 import cardStyles from '@/shared/ui/DashboardCard/DashboardCard.module.css'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import styles from './Profile.module.css'
 import { isGoodProgress } from './progress'
 
 // ---------- Страница ----------
 
 type ProfileLayoutProps = {
-  user: { name: string; roleLabel: string; avatar: string }
-  profilePath: string
+  user: { name: string; avatar: string }
   subtitle: string
   className?: string
   children: ReactNode
 }
 
 // Общий каркас страницы профиля
-export function ProfileLayout({ user, profilePath, subtitle, className, children }: ProfileLayoutProps) {
+export function ProfileLayout({ user, subtitle, className, children }: ProfileLayoutProps) {
   return (
     <div className={[landingStyles.page, styles.page, className].filter(Boolean).join(' ')}>
-      <UserHeader
-        name={user.name}
-        roleLabel={user.roleLabel}
-        avatar={user.avatar}
-        profilePath={profilePath}
-      />
+      <AppHeader user={user} />
       <main className={styles.main}>
         <h1 className={styles.title}>Мой профиль</h1>
         <p className={styles.subtitle}>{subtitle}</p>
@@ -50,15 +44,19 @@ export type ActionProps = {
   // Ссылка на другую страницу или действие на этой
   to?: string
   onClick?: () => void
+  // Для раскрывающегося списка: стрелка поворачивается вниз
+  expanded?: boolean
 }
 
 // Салатовая кнопка в правом углу секции
-function Action({ to, onClick, label, icon }: ActionProps) {
+function Action({ to, onClick, label, icon, expanded }: ActionProps) {
   const content = (
     <>
       {icon === 'edit' && <img src={pencilIcon} alt="" width={16} height={16} />}
       {label}
-      {icon === 'next' && <img src={chevronRight} alt="" width={16} height={16} />}
+      {icon === 'next' && (
+        <img src={chevronRight} alt="" width={16} height={16} className={expanded ? styles.chevronOpen : styles.chevron} />
+      )}
     </>
   )
   if (to) {
@@ -69,7 +67,7 @@ function Action({ to, onClick, label, icon }: ActionProps) {
     )
   }
   return (
-    <button type="button" className={styles.action} onClick={onClick}>
+    <button type="button" className={styles.action} onClick={onClick} aria-expanded={expanded}>
       {content}
     </button>
   )
@@ -78,7 +76,7 @@ function Action({ to, onClick, label, icon }: ActionProps) {
 type SectionProps = {
   title: string
   subtitle: string
-  action: ActionProps
+  action?: ActionProps
   // Дополнительный элемент слева от кнопки
   aside?: ReactNode
   className?: string
@@ -94,7 +92,7 @@ export function Section({ title, subtitle, action, aside, className, children }:
           <p className={styles.sectionSubtitle}>{subtitle}</p>
         </div>
         {aside}
-        <Action {...action} />
+        {action && <Action {...action} />}
       </div>
       {children}
     </section>
@@ -112,7 +110,7 @@ export function SkillPairs({ skills, className }: { skills: SkillLevel[]; classN
       {skills.map((item) => (
         <li key={item.skill} className={styles.skillPair}>
           <span className={styles.skill}>{item.skill}</span>
-          <span className={styles.level}>{item.level}</span>
+          {item.level && <span className={styles.level}>{item.level}</span>}
         </li>
       ))}
     </ul>
@@ -170,24 +168,37 @@ export type HistoryItem = PersonProps & {
   progress: number
 }
 
+// Сколько строк истории и отзывов видно в свёрнутом виде
+const COLLAPSED = 2
+
+// Свёрнутый список: первые строки и кнопка «показать всё»; кнопки нет, если показывать нечего
+function useExpandable<T>(items: T[], label: string): { visible: T[]; action?: ActionProps } {
+  const [open, setOpen] = useState(false)
+  if (items.length <= COLLAPSED) return { visible: items }
+  return {
+    visible: open ? items : items.slice(0, COLLAPSED),
+    action: { label: open ? 'Свернуть' : label, icon: 'next', expanded: open, onClick: () => setOpen(!open) },
+  }
+}
+
 type HistorySectionProps = {
   items: HistoryItem[]
   // «Текущий наставник» у менти, «Текущий менти» у ментора
   currentLabel: string
-  historyPath: string
 }
 
-export function HistorySection({ items, currentLabel, historyPath }: HistorySectionProps) {
+export function HistorySection({ items, currentLabel }: HistorySectionProps) {
+  const { visible, action } = useExpandable(items, 'Вся история')
   return (
     <Section
       title="История наставничества"
       subtitle="Ваши прошлые и текущие пары, цели и результаты"
-      action={{ to: historyPath, label: 'Вся история', icon: 'next' }}
+      action={action}
       className={styles.history}
     >
       {items.length === 0 && <p className={styles.subtitle}>Пар пока нет</p>}
       <ul className={styles.rows}>
-        {items.map((item) => (
+        {visible.map((item) => (
           <li key={item.id} className={styles.historyRow}>
             <Person {...item} />
             <div>
@@ -234,16 +245,16 @@ export type Review = PersonProps & {
 type ReviewsSectionProps = {
   subtitle: string
   reviews: Review[]
-  reviewsPath: string
 }
 
-export function ReviewsSection({ subtitle, reviews, reviewsPath }: ReviewsSectionProps) {
+export function ReviewsSection({ subtitle, reviews }: ReviewsSectionProps) {
+  const { visible, action } = useExpandable(reviews, 'Все отзывы')
   const average = reviews.length ? reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length : 0
   return (
     <Section
       title="Отзывы"
       subtitle={subtitle}
-      action={{ to: reviewsPath, label: 'Все отзывы', icon: 'next' }}
+      action={action}
       aside={
         reviews.length > 0 && (
         <p className={styles.average}>
@@ -257,7 +268,7 @@ export function ReviewsSection({ subtitle, reviews, reviewsPath }: ReviewsSectio
     >
       {reviews.length === 0 && <p className={styles.subtitle}>Отзывов пока нет</p>}
       <ul className={styles.rows}>
-        {reviews.map((review) => (
+        {visible.map((review) => (
           <li key={review.id} className={styles.reviewRow}>
             <Person {...review} />
             <div>

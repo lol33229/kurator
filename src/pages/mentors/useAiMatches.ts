@@ -1,35 +1,36 @@
 import { useEffect, useState } from 'react'
-import { loadStudentProfile, studentFromBackend } from '@/pages/onboarding/savedProfile'
-import { getMenteeProfile, isLoggedIn } from '@/shared/api/mentoring'
-import { getRecommendations, type MentorProfile, type Recommendation } from '@/shared/api/matching'
-import { DEMO_STUDENT, MENTOR_PROFILES } from './matchProfiles'
+import { loadStudentProfile } from '@/pages/onboarding/savedProfile'
+import { getMyRecommendations, getRecommendations, StudentIncomplete, type MentorProfile, type Recommendation } from '@/shared/api/matching'
+import type { MentorCatalog } from './backendMentors'
+import { DEMO_STUDENT } from './matchProfiles'
 
-// loading — ждём сервис, ready — проценты от ИИ, offline — сервис недоступен, остаются примерные
-export type MatchStatus = 'loading' | 'ready' | 'offline'
+// loading — ждём сервис, ready — проценты от ИИ, offline — сервис недоступен, остаются примерные,
+// incomplete — в анкете менти не хватает навыков или задач
+export type MatchStatus = 'loading' | 'ready' | 'offline' | 'incomplete'
 
 type State = { status: MatchStatus; byId: Map<string, Recommendation> }
 
-// Анкета менти: с бэкенда, если вошёл; иначе из онбординга на этом устройстве; иначе демо
-async function studentForMatching() {
-  const fromBackend = isLoggedIn() ? await getMenteeProfile().then(studentFromBackend).catch(() => null) : null
-  return fromBackend ?? loadStudentProfile() ?? DEMO_STUDENT
+// Вошедшему проценты считает ML-сервис по данным бэкенда.
+// Примеры без входа — по анкете из онбординга на этом устройстве или по демо-анкете
+function loadMatches(source: MentorCatalog['source'], profiles: MentorProfile[]) {
+  if (source === 'backend') return getMyRecommendations()
+  if (profiles.length === 0) return Promise.resolve([])
+  return getRecommendations(loadStudentProfile() ?? DEMO_STUDENT, profiles)
 }
 
-// Совместимость менти с наставниками от ML-сервиса. profiles = null — список ещё грузится
-export function useAiMatches(profiles: MentorProfile[] | null = MENTOR_PROFILES) {
+export function useAiMatches(source: MentorCatalog['source'], profiles: MentorProfile[]) {
   const [state, setState] = useState<State>({ status: 'loading', byId: new Map() })
 
   useEffect(() => {
-    if (profiles === null) return
+    if (source === 'loading') return
     let alive = true
-    const request = profiles.length ? studentForMatching().then((student) => getRecommendations(student, profiles)) : Promise.resolve([])
-    request
+    loadMatches(source, profiles)
       .then((list) => alive && setState({ status: 'ready', byId: new Map(list.map((item) => [item.mentor_id, item])) }))
-      .catch(() => alive && setState({ status: 'offline', byId: new Map() }))
+      .catch((error: unknown) => alive && setState({ status: error instanceof StudentIncomplete ? 'incomplete' : 'offline', byId: new Map() }))
     return () => {
       alive = false
     }
-  }, [profiles])
+  }, [source, profiles])
 
   return state
 }

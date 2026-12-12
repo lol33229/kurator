@@ -1,13 +1,12 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import searchIcon from '@/assets/messages/search.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { useMenteeMe } from '@/pages/student/useMenteeMe'
-import { ApiError, getSession } from '@/shared/api/backend'
+import { ApiError } from '@/shared/api/backend'
 import { isBackendId } from '@/shared/api/catalogs'
 import { Toast } from '@/shared/ui/Toast/Toast'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { ComplaintModal, MeetingModal, type Meeting } from './ChatModals'
 import { ChatAvatar, ChatView } from './ChatView'
 import { CHATS, lastMessage, type Chat, type ChatFile } from './messagesData'
@@ -18,9 +17,6 @@ const now = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minu
 
 // Сообщения
 export function MessagesPage() {
-  const me = useMenteeMe()
-  // Страница общая: ментор видит свою роль в шапке
-  const isMentor = getSession()?.account.roles.includes('mentor') ?? false
   // ?mentor=<id> — пришли по кнопке «Написать» у наставника
   const [params] = useSearchParams()
   const mentorParam = params.get('mentor')
@@ -43,6 +39,15 @@ export function MessagesPage() {
   const hideToast = useCallback(() => setToast(null), [])
 
   const active = chats.find((chat) => chat.id === activeId)
+
+  // Открытая переписка прочитана, в том числе пришедшие в неё новые сообщения
+  const { markRead } = backend
+  const activeUnread = active?.unread ?? 0
+  useEffect(() => {
+    if (backend.chats && activeId && activeUnread > 0) markRead(activeId)
+  }, [backend.chats, activeId, activeUnread, markRead])
+  // Точка в шапке — только за непрочитанное в других чатах
+  const unreadElsewhere = chats.some((chat) => chat.id !== activeId && chat.unread > 0)
   const visible = chats.filter((chat) => chat.name.toLowerCase().includes(query.trim().toLowerCase()))
 
   const updateChat = (id: string, update: (chat: Chat) => Chat) =>
@@ -119,12 +124,7 @@ export function MessagesPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader
-        name={me.shortName}
-        roleLabel={isMentor ? 'ментор' : 'менти'}
-        avatar={me.avatar}
-        profilePath={isMentor ? '/mentor/profile' : '/student/profile'}
-      />
+      <AppHeader unreadMessages={unreadElsewhere} />
       <main className={styles.main}>
         <h1 className={styles.title}>Сообщения</h1>
         <div className={[styles.layout, mobileChatOpen && active && styles.chatOpen].filter(Boolean).join(' ')}>
@@ -206,7 +206,15 @@ export function MessagesPage() {
         </div>
       </main>
       <LandingFooter />
-      {dialog === 'meeting' && active && <MeetingModal recipient={active.name} onSubmit={schedule} onClose={() => setDialog(null)} />}
+      {dialog === 'meeting' && active && (
+        <MeetingModal
+          recipient={active.name}
+          onSubmit={schedule}
+          onClose={() => setDialog(null)}
+          chatId={active.id}
+          loadSlots={backend.chats ? backend.freeSlots : undefined}
+        />
+      )}
       {dialog === 'complaint' && <ComplaintModal onSubmit={complain} onClose={() => setDialog(null)} />}
       {toast && <Toast message={toast} onHide={hideToast} />}
     </div>

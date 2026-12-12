@@ -21,8 +21,8 @@ export function RequestsCard({ requests, onAnswer }: RequestsCardProps) {
   const scores = useMenteeMatches()
   return (
     <section className={`${cardStyles.card} ${styles.requestsCard}`}>
-      {/* Списков заявок и менти пока нет в макетах: стрелка ведёт на страницу из макета */}
-      <CardHead more={{ to: '/mentor/requests/aleksey', label: 'Открыть заявку' }}>
+      {/* Списков заявок и менти пока нет в макетах: стрелка ведёт на первую заявку */}
+      <CardHead more={requests[0] && { to: `/mentor/requests/${requests[0].id}`, label: 'Открыть заявку' }}>
         <h2 className={cardStyles.cardTitle}>Новые запросы</h2>
       </CardHead>
       {requests.length === 0 ? (
@@ -36,13 +36,9 @@ export function RequestsCard({ requests, onAnswer }: RequestsCardProps) {
                 <img className={styles.photo} src={request.photo} alt="" width={60} height={60} />
                 <div>
                   <p className={styles.requestName}>
-                    {request.backend ? (
-                      request.name
-                    ) : (
-                      <Link to={`/mentor/requests/${request.id}`} className={styles.personLink}>
-                        {request.name}
-                      </Link>
-                    )}
+                    <Link to={`/mentor/requests/${request.id}`} className={styles.personLink}>
+                      {request.name}
+                    </Link>
                   </p>
                   <p className={styles.requestPosition}>{request.position}</p>
                   <p className={styles.requestGoal}>Цель: {request.goal}</p>
@@ -125,7 +121,7 @@ function progressLevel(progress: number) {
 export function MenteesCard({ mentees }: { mentees: MenteeRow[] }) {
   return (
     <section className={`${cardStyles.card} ${styles.menteesCard}`}>
-      <CardHead more={{ to: '/mentor/mentees/aleksey', label: 'Открыть страницу менти' }}>
+      <CardHead more={mentees[0] && { to: `/mentor/mentees/${mentees[0].id}`, label: 'Открыть страницу менти' }}>
         <h2 className={cardStyles.cardTitle}>Мои менти</h2>
       </CardHead>
       {mentees.length === 0 && <p className={styles.empty}>Менти пока нет</p>}
@@ -137,13 +133,9 @@ export function MenteesCard({ mentees }: { mentees: MenteeRow[] }) {
               <div>
                 <p className={styles.menteeName}>
                   {/* Ссылка растянута на всю строку менти */}
-                  {mentee.backend ? (
-                    mentee.name
-                  ) : (
-                    <Link to={`/mentor/mentees/${mentee.id}`} className={`${styles.personLink} ${styles.rowLink}`}>
-                      {mentee.name}
-                    </Link>
-                  )}
+                  <Link to={`/mentor/mentees/${mentee.id}`} className={`${styles.personLink} ${styles.rowLink}`}>
+                    {mentee.name}
+                  </Link>
                 </p>
                 <p className={styles.menteeGoal}>{mentee.goal}</p>
               </div>

@@ -3,7 +3,14 @@ import { HistorySection, ProfileLayout, ReviewsSection } from '@/pages/profile/P
 import { useMenteeMe } from '@/pages/student/useMenteeMe'
 import { GoalsSection } from './GoalsSection'
 import styles from './StudentProfile.module.css'
-import { saveStudentAvailability, useStudentProfile } from './useStudentProfile'
+import { ProfileOptionsProvider } from '@/pages/profile/ProfileOptionsProvider'
+import {
+  saveStudentAvailability,
+  saveStudentGoals,
+  saveStudentPersonal,
+  saveStudentSkills,
+  useStudentProfile,
+} from './useStudentProfile'
 
 // Профиль менти
 export function StudentProfilePage() {
@@ -11,22 +18,24 @@ export function StudentProfilePage() {
   const profile = useStudentProfile()
   return (
     <ProfileLayout
-      user={{ name: profile?.shortName ?? me.shortName, roleLabel: 'менти', avatar: profile?.headerAvatar ?? me.avatar }}
-      profilePath="/student/profile"
+      user={{ name: profile?.shortName ?? me.shortName, avatar: profile?.headerAvatar ?? me.avatar }}
       subtitle={profile ? 'Здесь вы можете управлять своими данными и целями' : 'Загружаем профиль…'}
       className={styles.page}
     >
       {profile && (
-        <>
-          <PersonalSection subtitle="Основная информация о вас, которая видна наставникам" photo={profile.photo} initial={profile.personal} />
-          <SkillsSection skills={profile.skills} />
-          <GoalsSection initial={profile.goals} />
+        <ProfileOptionsProvider backend={profile.backend}>
+          <PersonalSection subtitle="Основная информация о вас, которая видна наставникам" photo={profile.photo}
+            initial={profile.personal}
+            onSave={profile.backend ? saveStudentPersonal : undefined}
+          />
+          <SkillsSection skills={profile.skills} onSave={profile.backend ? saveStudentSkills : undefined} />
+          <GoalsSection initial={profile.goals} onSave={profile.backend ? saveStudentGoals : undefined} />
           <AvailabilitySection subtitle="Когда вам удобно взаимодействовать с наставником" initial={profile.availability}
             onSave={profile.backend ? saveStudentAvailability : undefined}
           />
-          <HistorySection items={profile.history} currentLabel="Текущий наставник" historyPath="/student/history" />
-          <ReviewsSection subtitle="Отзывы от ваших наставников" reviews={profile.reviews} reviewsPath="/student/reviews" />
-        </>
+          <HistorySection items={profile.history} currentLabel="Текущий наставник" />
+          <ReviewsSection subtitle="Отзывы от ваших наставников" reviews={profile.reviews} />
+        </ProfileOptionsProvider>
       )}
     </ProfileLayout>
   )

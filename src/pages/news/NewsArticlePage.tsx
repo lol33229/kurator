@@ -1,9 +1,8 @@
 import { Link, useParams } from 'react-router'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { STUDENT } from '@/pages/student/data'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { findNews, type NewsBlock } from './newsData'
 import { NewsCover, NewsDate } from './NewsParts'
 import styles from './News.module.css'
@@ -28,7 +27,7 @@ export function NewsArticlePage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page} ${styles.articlePage}`}>
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.articleMain}>
         <Link to="/news" className={`${styles.backButton} ${styles.backTop}`}>
           ← Назад

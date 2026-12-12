@@ -1,11 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import avatarEditIcon from '@/assets/icons/avatar-edit.svg'
 import calendarIcon from '@/assets/icons/calendar-small.svg'
 import clockIcon from '@/assets/icons/clock.svg'
 import rubleIcon from '@/assets/icons/ruble.svg'
 import videoIcon from '@/assets/icons/video.svg'
-import { MEETING_FORMATS, POPULAR_SKILLS, PRICE_MODELS, TIMEZONES, WEEKDAYS, cleanSkills, yearsLabel } from './editOptions'
+import { MEETING_FORMATS, TIMEZONES, WEEKDAYS, cleanSkills, yearsLabel } from './editOptions'
 import { EditCard, ErrorText, Field, Select, SkillRows, TextInput, ToggleChips } from './ProfileEdit'
+import { useProfileOptions } from './profileOptions'
+import { useServerSave } from './useServerSave'
 import editStyles from './ProfileEdit.module.css'
 import { Section, SkillPairs, type SkillLevel } from './ProfileParts'
 import styles from './Profile.module.css'
@@ -27,43 +29,70 @@ export type PersonalData = {
 
 const ABOUT_LIMIT = 300
 
-// Фото профиля; пока нет API, новое фото видно только на экране
+// Фото профиля: показываем выбранный файл сразу
 function useObjectUrl(initial: string) {
   const [photo, setPhoto] = useState(initial)
   useEffect(() => () => URL.revokeObjectURL(photo), [photo])
   return [photo, (file: File) => setPhoto(URL.createObjectURL(file))] as const
 }
 
+const REQUIRED: (keyof PersonalData)[] = ['firstName', 'lastName', 'age', 'status', 'university', 'city']
+
 type PersonalSectionProps = {
   subtitle: string
   photo: string
   initial: PersonalData
+  // Обязательные поля; у ментора нет статуса и вуза на сервере
+  required?: (keyof PersonalData)[]
+  // Сохранение на сервер вместе с новым фото, если его выбрали
+  onSave?: (data: PersonalData, photo: File | null) => Promise<void>
 }
 
-export function PersonalSection({ subtitle, photo: initialPhoto, initial }: PersonalSectionProps) {
+export function PersonalSection({ subtitle, photo: initialPhoto, initial, required = REQUIRED, onSave }: PersonalSectionProps) {
   const [data, setData] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<Partial<Record<keyof PersonalData, string>>>({})
   const [photo, setPhoto] = useObjectUrl(initialPhoto)
+  const [shownPhoto, setShownPhoto] = useState(initialPhoto)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const server = useServerSave()
+  const { cities } = useProfileOptions()
+  const cityList = useId()
 
   const set = (key: keyof PersonalData) => (value: string) => setDraft((current) => ({ ...current, [key]: value }))
   const startEditing = () => {
     setDraft(data)
     setErrors({})
+    setPhotoFile(null)
+    server.reset()
     setEditing(true)
   }
 
-  const save = () => {
-    const required: (keyof PersonalData)[] = ['firstName', 'lastName', 'age', 'status', 'university', 'city']
+  // Отмена: выбранное в форме фото не сохраняем
+  const cancel = () => {
+    setEditing(false)
+    setPhotoFile(null)
+  }
+
+  const save = async () => {
     const next: typeof errors = {}
     for (const key of required) if (!draft[key].trim()) next[key] = 'Заполните поле'
     const age = Number(draft.age)
     if (draft.age && (!Number.isInteger(age) || age < 14 || age > 99)) next.age = 'Возраст от 14 до 99'
     setErrors(next)
     if (Object.keys(next).length > 0) return
+    if (onSave && !(await server.run(() => onSave(draft, photoFile)))) return
     setData(draft)
+    if (photoFile) setShownPhoto(photo)
+    setPhotoFile(null)
     setEditing(false)
+  }
+
+  // Фото, выбранное без формы, сохраняем сразу
+  const savePhotoNow = async (file: File) => {
+    if (onSave && !(await server.run(() => onSave(data, file)))) return
+    setShownPhoto(URL.createObjectURL(file))
   }
 
   const photoInput = (
@@ -73,14 +102,18 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
       className={editStyles.hidden}
       onChange={(event) => {
         const file = event.target.files?.[0]
-        if (file) setPhoto(file)
         event.target.value = ''
+        if (!file) return
+        if (editing) {
+          setPhoto(file)
+          setPhotoFile(file)
+        } else void savePhotoNow(file)
       }}
     />
   )
 
   if (editing) {
-    const text = (key: keyof PersonalData, label: string, options: { required?: boolean; optional?: boolean; numeric?: boolean } = {}) => (
+    const text = (key: keyof PersonalData, label: string, options: { required?: boolean; optional?: boolean; numeric?: boolean; list?: string } = {}) => (
       <Field label={label} required={options.required} optional={options.optional} error={errors[key]}>
         {(id, describedBy) => (
           <TextInput
@@ -90,14 +123,15 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
             invalid={Boolean(errors[key])}
             describedBy={describedBy}
             inputMode={options.numeric ? 'numeric' : undefined}
+            list={options.list}
           />
         )}
       </Field>
     )
     return (
-      <EditCard title="Личные данные" subtitle={subtitle} onCancel={() => setEditing(false)} onSave={save}>
+      <EditCard title="Личные данные" subtitle={subtitle} onCancel={cancel} onSave={save}>
         <div className={editStyles.photoRow}>
-          <img className={editStyles.photo} src={photo} alt="Фото профиля" width={84} height={84} />
+          <img className={editStyles.photo} src={photoFile ? photo : shownPhoto} alt="Фото профиля" width={84} height={84} />
           <div>
             <label className={editStyles.upload}>
               {photoInput}
@@ -110,10 +144,17 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
           {text('firstName', 'Имя', { required: true })}
           {text('lastName', 'Фамилия', { required: true })}
           {text('age', 'Возраст', { required: true, numeric: true })}
-          {text('status', 'Статус', { required: true })}
-          {text('university', 'Вуз', { required: true })}
+          {text('status', 'Статус', { required: required.includes('status'), optional: !required.includes('status') })}
+          {text('university', 'Вуз', { required: required.includes('university'), optional: !required.includes('university') })}
           {text('specialty', 'Специальность', { optional: true })}
-          {text('city', 'Город', { required: true })}
+          {text('city', 'Город', { required: true, list: cities.length ? cityList : undefined })}
+          {cities.length > 0 && (
+            <datalist id={cityList}>
+              {cities.map((city) => (
+                <option key={city} value={city} />
+              ))}
+            </datalist>
+          )}
           <Field label="О себе" optional className={editStyles.wide}>
             {(id) => (
               <>
@@ -131,6 +172,7 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
             )}
           </Field>
         </div>
+        <ErrorText>{server.error}</ErrorText>
       </EditCard>
     )
   }
@@ -153,7 +195,7 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
     >
       <div className={styles.personalBody}>
         <div className={styles.photo}>
-          <img className={styles.photoImage} src={photo} alt="Фото профиля" width={100} height={100} />
+          <img className={styles.photoImage} src={shownPhoto} alt="Фото профиля" width={100} height={100} />
           <label className={styles.photoEdit}>
             {photoInput}
             <img src={avatarEditIcon} alt="" width={30} height={30} />
@@ -164,19 +206,28 @@ export function PersonalSection({ subtitle, photo: initialPhoto, initial }: Pers
           {fields.map((field) => (
             <div key={field.label}>
               <dt>{field.label}</dt>
-              <dd>{field.value}</dd>
+              <dd>{field.value || '—'}</dd>
             </div>
           ))}
         </dl>
       </div>
+      <ErrorText>{server.error}</ErrorText>
     </Section>
   )
 }
 
 // ---------- Навыки ----------
 
-export function SkillsSection({ skills: initial }: { skills: SkillLevel[] }) {
+type SkillsSectionProps = {
+  skills: SkillLevel[]
+  // Сохранение на сервер; без него правки живут только на экране
+  onSave?: (skills: SkillLevel[]) => Promise<void>
+}
+
+export function SkillsSection({ skills: initial, onSave }: SkillsSectionProps) {
   const [skills, setSkills] = useState(initial)
+  const server = useServerSave()
+  const { popularSkills } = useProfileOptions()
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [error, setError] = useState<string>()
@@ -185,12 +236,15 @@ export function SkillsSection({ skills: initial }: { skills: SkillLevel[] }) {
   const startEditing = () => {
     setDraft(skills)
     setError(undefined)
+    server.reset()
     setEditing(true)
   }
 
-  const save = () => {
+  const save = async () => {
     const next = cleanSkills(draft)
     if (next.length === 0) return setError('Добавьте хотя бы один навык')
+    setError(undefined)
+    if (onSave && !(await server.run(() => onSave(next)))) return
     setSkills(next)
     setEditing(false)
   }
@@ -198,7 +252,7 @@ export function SkillsSection({ skills: initial }: { skills: SkillLevel[] }) {
   if (editing) {
     return (
       <EditCard title={title} subtitle={subtitle} onCancel={() => setEditing(false)} onSave={save}>
-        <SkillRows rows={draft} onChange={setDraft} popular={POPULAR_SKILLS} error={error} />
+        <SkillRows rows={draft} onChange={setDraft} popular={popularSkills} error={error ?? server.error} />
       </EditCard>
     )
   }
@@ -238,6 +292,8 @@ function priceLabel(data: AvailabilityData) {
     'За сессию': '1 сессия',
     'Пакет занятий': 'Пакет занятий',
     'Подписка на месяц': '1 месяц',
+    'Пакет сессий': 'Пакет сессий',
+    Помесячно: '1 месяц',
   }
   return `${unit[data.priceModel ?? ''] ?? data.priceModel} / ${data.price} рублей`
 }
@@ -253,8 +309,8 @@ type AvailabilitySectionProps = {
 
 export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilitySectionProps) {
   const [data, setData] = useState(initial)
-  const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState<string>()
+  const server = useServerSave()
+  const { priceModels } = useProfileOptions()
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<AvailabilityErrors>({})
@@ -262,12 +318,11 @@ export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilityS
   const startEditing = () => {
     setDraft(data)
     setErrors({})
-    setSaveError(undefined)
+    server.reset()
     setEditing(true)
   }
 
   const save = async () => {
-    if (saving) return
     const next: AvailabilityErrors = {}
     if (draft.days.length === 0) next.days = 'Выберите хотя бы один день'
     if (!draft.from || !draft.to || draft.from >= draft.to) next.time = 'Время окончания должно быть позже начала'
@@ -277,18 +332,7 @@ export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilityS
     if (Object.keys(next).length > 0) return
     // Дни храним в порядке недели
     const result = { ...draft, days: WEEKDAYS.filter((day) => draft.days.includes(day)), city: draft.city.trim() }
-    if (onSave) {
-      setSaving(true)
-      setSaveError(undefined)
-      try {
-        await onSave(result)
-      } catch {
-        setSaveError('Не получилось сохранить, попробуйте ещё раз')
-        return
-      } finally {
-        setSaving(false)
-      }
-    }
+    if (onSave && !(await server.run(() => onSave(result)))) return
     setData(result)
     setEditing(false)
   }
@@ -331,7 +375,7 @@ export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilityS
           {withPrice && (
             <>
               <Field label="Модель стоимости" required>
-                {(id) => <Select id={id} value={draft.priceModel ?? PRICE_MODELS[0]} options={PRICE_MODELS} onChange={(priceModel) => patch({ priceModel })} />}
+                {(id) => <Select id={id} value={draft.priceModel ?? priceModels[0]} options={priceModels} onChange={(priceModel) => patch({ priceModel })} />}
               </Field>
               <Field label="Цена, ₽" required error={errors.price}>
                 {(id, describedBy) => (
@@ -349,7 +393,7 @@ export function AvailabilitySection({ subtitle, initial, onSave }: AvailabilityS
             </>
           )}
         </div>
-        <ErrorText>{saveError}</ErrorText>
+        <ErrorText>{server.error}</ErrorText>
       </EditCard>
     )
   }

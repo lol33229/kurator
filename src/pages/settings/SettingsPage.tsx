@@ -1,19 +1,21 @@
-import { useCallback, useId, useState } from 'react'
+import { useCallback, useEffect, useId, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { useCurrentUser } from '@/pages/account/currentUser'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { STUDENT } from '@/pages/student/data'
+import { getSession, logout } from '@/shared/api/backend'
 import { Toast } from '@/shared/ui/Toast/Toast'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { AccountForm, type Account } from './AccountForm'
 import styles from './Settings.module.css'
 
-// Моковые настройки, пока нет API
-const TOPICS = [
-  { id: 'requests', title: 'Заявки', text: 'Ответы наставников на ваши заявки', on: true },
+type Topic = { id: string; title: string; text: string; on: boolean }
+
+const topicsFor = (isMentor: boolean): Topic[] => [
+  { id: 'requests', title: 'Заявки', text: isMentor ? 'Новые заявки от менти' : 'Ответы наставников на ваши заявки', on: true },
   { id: 'meetings', title: 'Встречи', text: 'Приглашения и напоминания за 1 час до начала', on: true },
   { id: 'messages', title: 'Сообщения', text: 'Новые сообщения в чатах', on: true },
-  { id: 'recommendations', title: 'Рекомендации', text: 'Новые подходящие наставники', on: true },
+  { id: 'recommendations', title: 'Рекомендации', text: isMentor ? 'Менти, которым вы подходите' : 'Новые подходящие наставники', on: true },
   { id: 'news', title: 'Новости платформы', text: 'Вебинары, обновления, события', on: false },
 ]
 
@@ -23,7 +25,27 @@ const CHANNELS = [
   { id: 'telegram', label: 'Telegram', on: false },
 ]
 
-const ACCOUNT: Account = { email: 'alex.smirnov@mail.ru', passwordChanged: '2 ноября 2026' }
+// Пример для просмотра без входа
+const DEMO_ACCOUNT: Account = { email: 'alex.smirnov@mail.ru', passwordChanged: '2 ноября 2026' }
+
+// Настроек уведомлений на бэкенде пока нет — храним выбор на этом устройстве
+type Saved = { topics: Record<string, boolean>; channels: Record<string, boolean> }
+const settingsKey = () => `kurator.settings.${getSession()?.account.id ?? 'demo'}`
+
+function loadSaved(): Saved | null {
+  try {
+    const raw = window.localStorage.getItem(settingsKey())
+    return raw ? (JSON.parse(raw) as Saved) : null
+  } catch {
+    return null
+  }
+}
+
+function applySaved<T extends { id: string; on: boolean }>(list: T[], saved: Record<string, boolean> | undefined) {
+  return list.map((item) => (saved && item.id in saved ? { ...item, on: saved[item.id] } : item))
+}
+
+const flags = (list: { id: string; on: boolean }[]) => Object.fromEntries(list.map((item) => [item.id, item.on]))
 
 function Switch({ checked, onChange, labelledBy }: { checked: boolean; onChange: () => void; labelledBy: string }) {
   return (
@@ -37,15 +59,24 @@ function Switch({ checked, onChange, labelledBy }: { checked: boolean; onChange:
 export function SettingsPage() {
   const id = useId()
   const navigate = useNavigate()
-  const [topics, setTopics] = useState(TOPICS)
-  const [channels, setChannels] = useState(CHANNELS)
+  const user = useCurrentUser()
+  const [topics, setTopics] = useState(() => applySaved(topicsFor(user.isMentor), loadSaved()?.topics))
+  const [channels, setChannels] = useState(() => applySaved(CHANNELS, loadSaved()?.channels))
   // Что было включено до общего выключения, чтобы вернуть как было
-  const [saved, setSaved] = useState<typeof TOPICS | null>(null)
-  const [account, setAccount] = useState(ACCOUNT)
+  const [saved, setSaved] = useState<Topic[] | null>(null)
+  const [account, setAccount] = useState(DEMO_ACCOUNT)
   const [editing, setEditing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [])
   const allOn = topics.some((topic) => topic.on)
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(settingsKey(), JSON.stringify({ topics: flags(topics), channels: flags(channels) }))
+    } catch {
+      // Хранилище недоступно — выбор живёт до перезагрузки
+    }
+  }, [topics, channels])
 
   const toggleTopic = (topicId: string) => {
     setSaved(null)
@@ -66,7 +97,7 @@ export function SettingsPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>Настройки</h1>
         <p className={styles.subtitle}>Управляйте уведомлениями и данными для входа</p>
@@ -129,10 +160,15 @@ export function SettingsPage() {
                 Личные данные
               </h2>
               <p className={styles.cardText}>
-                {editing ? 'Измените почту или пароль. Для подтверждения введите текущий пароль.' : 'Данные для входа в аккаунт.'}
+                {editing
+                  ? 'Измените почту или пароль. Для подтверждения введите текущий пароль.'
+                  : user.loggedIn
+                    ? 'Данные для входа в аккаунт. Сменить почту и пароль пока нельзя.'
+                    : 'Данные для входа в аккаунт.'}
               </p>
             </div>
-            {!editing && (
+            {/* Смены почты и пароля на бэкенде пока нет */}
+            {!editing && !user.loggedIn && (
               <button type="button" className={styles.edit} onClick={() => setEditing(true)}>
                 Изменить
               </button>
@@ -152,7 +188,7 @@ export function SettingsPage() {
             <dl className={styles.fields}>
               <div>
                 <dt>Почта</dt>
-                <dd>{account.email}</dd>
+                <dd>{user.loggedIn ? user.email : account.email}</dd>
               </div>
               <div>
                 <dt>Пароль</dt>
@@ -160,7 +196,7 @@ export function SettingsPage() {
                   <span aria-hidden="true">••••••••••</span>
                   <span className={styles.hidden}>скрыт</span>
                 </dd>
-                <dd className={styles.fieldNote}>Изменён {account.passwordChanged}</dd>
+                {!user.loggedIn && <dd className={styles.fieldNote}>Изменён {account.passwordChanged}</dd>}
               </div>
             </dl>
           )}
@@ -171,8 +207,7 @@ export function SettingsPage() {
             <h2 className={styles.logoutTitle}>Выйти из аккаунта</h2>
             <p className={styles.logoutText}>Вы выйдете на этом устройстве. Данные и переписка сохранятся.</p>
           </div>
-          {/* Пока нет API: выход ведёт на лендинг */}
-          <button type="button" className={styles.logoutButton} onClick={() => navigate('/')}>
+          <button type="button" className={styles.logoutButton} onClick={() => void logout().then(() => navigate('/'))}>
             Выйти
           </button>
         </section>

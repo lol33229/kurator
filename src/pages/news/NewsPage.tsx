@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { STUDENT } from '@/pages/student/data'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { NEWS } from './newsData'
 import { NewsCover, NewsDate, ReadLink } from './NewsParts'
 import styles from './News.module.css'
@@ -20,7 +19,7 @@ export function NewsPage() {
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
       {/* Пока нет авторизации, шапка как у менти */}
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>Новости</h1>
         <p className={styles.subtitle}>Анонсы событий, обновления платформы и истории наших менторов и менти.</p>

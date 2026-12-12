@@ -3,10 +3,9 @@ import searchIcon from '@/assets/search/search.svg'
 import botIcon from '@/assets/search/bot.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { useMenteeMe } from '@/pages/student/useMenteeMe'
 import { listRequests, requestState, sendRequest } from '@/shared/api/mentoring'
 import { Toast } from '@/shared/ui/Toast/Toast'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { CompareBar, CompareLimitWarning } from './CompareBar'
 import { CompareModal } from './CompareModal'
 import { MentorProfileModal } from './MentorProfileModal'
@@ -70,7 +69,6 @@ export function MentorSearchPage() {
 
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [])
-  const me = useMenteeMe()
 
   // Менторы с бэкенда (или примеры, если не вошли)
   const catalog = useMentorCatalog()
@@ -93,7 +91,7 @@ export function MentorSearchPage() {
   }, [fromBackend])
 
   // Совместимость и «Почему подходит?» от ИИ; пока сервис молчит — примерные из данных
-  const ai = useAiMatches(catalog.source === 'loading' ? null : catalog.profiles)
+  const ai = useAiMatches(catalog.source, catalog.profiles)
   const mentors = useMemo(
     () =>
       catalog.mentors.map((mentor) => {
@@ -149,7 +147,7 @@ export function MentorSearchPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={me.shortName} roleLabel="менти" avatar={me.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>Подбор ментора</h1>
         <p className={styles.subtitle}>
@@ -199,6 +197,7 @@ export function MentorSearchPage() {
                   ? `ИИ подобрал ${count} ${plural(count, 'наставника', 'наставников', 'наставников')} под вашу анкету`
                   : 'По этим фильтрам наставников нет'}
               {ai.status === 'offline' && count > 0 && ' · ИИ-сервис недоступен, совместимость примерная'}
+              {ai.status === 'incomplete' && ' · добавьте в профиль навыки и задачи, чтобы ИИ посчитал совместимость'}
             </p>
 
             {count > 0 ? (

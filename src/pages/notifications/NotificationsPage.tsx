@@ -10,9 +10,8 @@ import rocketIcon from '@/assets/notifications/rocket.svg'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
 import { plural } from '@/pages/mentors/data'
-import { STUDENT } from '@/pages/student/data'
 import { Toast } from '@/shared/ui/Toast/Toast'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import {
   CATEGORY_TABS,
   NOTIFICATIONS,
@@ -75,7 +74,7 @@ export function NotificationsPage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={STUDENT.shortName} roleLabel="менти" avatar={STUDENT.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.main}>
         <div className={styles.head}>
           <div>

@@ -1,7 +1,7 @@
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
 import { Toast } from '@/shared/ui/Toast/Toast'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { MenteesCard, RequestsCard, ScheduleCard } from './MentorCards'
 import styles from './MentorHomePage.module.css'
 import { useMentorHome } from './useMentorHome'
@@ -12,13 +12,7 @@ export function MentorHomePage() {
 
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader
-        name={home.shortName}
-        roleLabel="ментор"
-        avatar={home.avatar}
-        unread={['/messages', '/notifications']}
-        profilePath="/mentor/profile"
-      />
+      <AppHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>{home.firstName ? `Привет, ${home.firstName}!` : 'Привет!'}</h1>
         <p className={styles.subtitle}>Здесь вы управляете наставничеством, заявками и развитием своих менти.</p>

@@ -17,12 +17,12 @@ export function MoreLink({ to, label }: MoreLinkProps) {
   )
 }
 
-// Строка с заголовком карточки и стрелкой
-export function CardHead({ children, more }: { children: ReactNode; more: MoreLinkProps }) {
+// Строка с заголовком карточки и стрелкой; без more — только заголовок
+export function CardHead({ children, more }: { children: ReactNode; more?: MoreLinkProps }) {
   return (
     <div className={styles.cardHead}>
       {children}
-      <MoreLink {...more} />
+      {more && <MoreLink {...more} />}
     </div>
   )
 }

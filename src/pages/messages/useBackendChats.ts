@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   createMeeting,
+  getFreeSlots,
   getMentee,
   getMentor,
   isActive,
@@ -15,7 +16,8 @@ import {
   type ChatMessage as BackendMessage,
   type Conversation,
 } from '@/shared/api/mentoring'
-import type { Meeting } from './ChatModals'
+import { markSeen, unreadCount } from './chatSeen'
+import type { Meeting, Slot } from './ChatModals'
 import type { Chat, ChatMessage } from './messagesData'
 
 // Как часто подтягиваем новые сообщения открытого чата
@@ -43,7 +45,7 @@ const toMessage = (message: BackendMessage, me: string | undefined): ChatMessage
   }
 }
 
-async function toChat(conversation: Conversation, index: number): Promise<Chat> {
+async function toChat(conversation: Conversation, index: number, lastAt: Map<string, string>): Promise<Chat> {
   const me = myId()
   const iAmMentee = conversation.menteeId === me
   const mentor = iAmMentee ? await getMentor(conversation.mentorId).catch(() => null) : null
@@ -52,6 +54,8 @@ async function toChat(conversation: Conversation, index: number): Promise<Chat> 
   const menteeFull = mentee?.firstName ? `${mentee.firstName} ${mentee.lastName ?? ''}`.trim() : null
   const name = mentor ? `${mentor.firstName} ${mentor.lastName}`.trim() : (menteeFull ?? (iAmMentee ? 'Наставник' : 'Менти'))
   const messages = await listMessages(conversation.id).catch(() => [])
+  const last = messages.at(-1)
+  if (last) lastAt.set(conversation.id, last.createdAt)
   return {
     id: conversation.id,
     name,
@@ -63,7 +67,7 @@ async function toChat(conversation: Conversation, index: number): Promise<Chat> 
     color: COLORS[index % COLORS.length],
     about: mentor ? [mentor.currentWorkplace?.title || mentor.position.name, mentor.currentWorkplace?.company].filter(Boolean).join(' · ') : '',
     online: false,
-    unread: 0,
+    unread: unreadCount(conversation.id, messages, me),
     messages: messages.map((message) => toMessage(message, me)),
   }
 }
@@ -78,6 +82,10 @@ export type BackendChats = {
   openId: string | null
   send: (chatId: string, text: string) => Promise<void>
   schedule: (chatId: string, meeting: Meeting) => Promise<void>
+  // Свободные окна пары на две недели; пусто — пары нет или окна не совпадают
+  freeSlots: (chatId: string) => Promise<Slot[]>
+  // Открыли чат — всё в нём прочитано
+  markRead: (chatId: string) => void
 }
 
 export function useBackendChats(mentorToOpen: string | null): BackendChats {
@@ -85,6 +93,8 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
   const [chats, setChats] = useState<Chat[] | null>(() => (isLoggedIn() ? [] : null))
   const [openId, setOpenId] = useState<string | null>(null)
   const conversations = useRef(new Map<string, Conversation>())
+  // Время последнего сообщения в каждом чате
+  const lastAt = useRef(new Map<string, string>())
 
   useEffect(() => {
     if (!isLoggedIn()) return
@@ -95,7 +105,7 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
       const list = await listConversations()
       if (opened && !list.some((item) => item.id === opened.id)) list.unshift(opened)
       list.forEach((item) => conversations.current.set(item.id, item))
-      const loaded = await Promise.all(list.map(toChat))
+      const loaded = await Promise.all(list.map((item, index) => toChat(item, index, lastAt.current)))
       if (!alive) return
       setChats(loaded)
       setOpenId(opened?.id ?? null)
@@ -118,9 +128,11 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
               list?.map((chat) => {
                 if (chat.id !== id) return chat
                 const fresh = messages.map((message) => toMessage(message, me))
+                const last = messages.at(-1)
+                if (last) lastAt.current.set(id, last.createdAt)
                 // Пока сообщение отправляется, оно уже есть в ленте — не теряем его
                 const pending = chat.messages.filter((message) => message.id.startsWith('sending-'))
-                return { ...chat, messages: [...fresh, ...pending] }
+                return { ...chat, unread: unreadCount(id, messages, me), messages: [...fresh, ...pending] }
               }) ?? null,
             ),
           )
@@ -156,17 +168,38 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
     }
   }, [])
 
-  // Встреча создаётся в паре с этим собеседником
-  const schedule = useCallback(async (chatId: string, meeting: Meeting) => {
+  // Активная пара с собеседником этого чата
+  const pairFor = useCallback(async (chatId: string) => {
     const conversation = conversations.current.get(chatId)
     if (!conversation) throw new Error('Нет чата')
     const pairs = await listMentorships()
-    const pair = pairs.find((item) => isActive(item) && item.mentorId === conversation.mentorId && item.menteeId === conversation.menteeId)
+    return pairs.find((item) => isActive(item) && item.mentorId === conversation.mentorId && item.menteeId === conversation.menteeId) ?? null
+  }, [])
+
+  const freeSlots = useCallback(
+    async (chatId: string) => {
+      const pair = await pairFor(chatId)
+      if (!pair) return []
+      const from = new Date()
+      return getFreeSlots(pair.id, from, new Date(from.getTime() + 14 * 24 * 60 * 60 * 1000))
+    },
+    [pairFor],
+  )
+
+  // Встреча создаётся в паре с этим собеседником
+  const schedule = useCallback(async (chatId: string, meeting: Meeting) => {
+    const pair = await pairFor(chatId)
     if (!pair) throw new Error('Нет пары')
     const start = new Date(`${meeting.date}T${meeting.time}`)
     const end = new Date(start.getTime() + (MINUTES[meeting.duration] ?? 60) * 60 * 1000)
     await createMeeting(pair.id, start, end, meeting.format)
+  }, [pairFor])
+
+  const markRead = useCallback((chatId: string) => {
+    const at = lastAt.current.get(chatId)
+    if (at) markSeen(chatId, at)
+    setChats((list) => list?.map((chat) => (chat.id === chatId && chat.unread > 0 ? { ...chat, unread: 0 } : chat)) ?? null)
   }, [])
 
-  return { chats, openId, send, schedule }
+  return { chats, openId, send, schedule, freeSlots, markRead }
 }

@@ -1,6 +1,6 @@
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { UserHeader } from '@/shared/ui/UserHeader/UserHeader'
+import { AppHeader } from '@/pages/account/AppHeader'
 import { EventsCard, FindMentorCard, GoalCard, MentorCard, RequestsCard } from './StudentCards'
 import styles from './StudentHomePage.module.css'
 import { useMenteeHome } from './useMenteeHome'
@@ -13,7 +13,7 @@ export function StudentHomePage() {
   const [firstMentor, secondMentor] = home.mentors
   return (
     <div className={`${landingStyles.page} ${styles.page}`}>
-      <UserHeader name={me.shortName} roleLabel="менти" avatar={me.avatar} profilePath="/student/profile" />
+      <AppHeader />
       <main className={styles.main}>
         <h1 className={styles.title}>{me.firstName ? `Привет, ${me.firstName}!` : 'Привет!'}</h1>
         <p className={styles.subtitle}>Ваш путь к новым знаниям и возможностям начинается здесь.</p>

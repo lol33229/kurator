@@ -85,6 +85,15 @@ export type MenteeCard = {
   firstName: string | null
   lastName?: string | null
   photoUrl?: string | null
+  age?: number | null
+  city: Lookup | null
+  language: Lookup | null
+  skills: Lookup[] | null
+  tasks: Lookup[] | null
+  format: Lookup | null
+  availability: Lookup | null
+  budgetFrom: string | null
+  budgetTo: string | null
   goals: { id: string; text: string; deadline: Lookup | null; directions: Lookup[] }[] | null
 }
 
@@ -162,6 +171,8 @@ export const isActive = (mentorship: Mentorship) => mentorship.status === 'activ
 
 export const listMentorships = () => listAll<Mentorship>('/mentorships')
 
+export const getMentorship = (id: string) => api<Mentorship>(`/mentorships/${id}`)
+
 // Сколько процентов срока пары уже прошло
 export function pairProgress(pair: Mentorship, now = Date.now()) {
   if (pair.endedAt) return 100
@@ -171,6 +182,14 @@ export function pairProgress(pair: Mentorship, now = Date.now()) {
 }
 
 // ---------- Встречи ----------
+
+// Общие свободные окна пары по расписаниям обоих
+export const getFreeSlots = async (mentorshipId: string, from: Date, to: Date) =>
+  (
+    await api<{ items: { startsAt: string; endsAt: string }[] }>(
+      `/mentorships/${mentorshipId}/availability?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
+    )
+  ).items.map((item) => ({ start: new Date(item.startsAt), end: new Date(item.endsAt) }))
 
 export type MeetingStatus = 'scheduled' | 'completed' | 'cancelled' | 'missed'
 
@@ -244,6 +263,7 @@ export type MenteeProfile = {
     firstName: string
     lastName: string
     age: number | null
+    photoFileId: string | null
     photoUrl: string | null
     city: Lookup
     language: Lookup
@@ -275,7 +295,15 @@ export function getMenteeProfile() {
 
 export type MyMentorProfile = {
   userId: string
-  personal: { firstName: string; lastName: string; age: number | null; cityId: string | null; languageId: string | null; photoUrl: string | null }
+  personal: {
+    firstName: string
+    lastName: string
+    age: number | null
+    cityId: string | null
+    languageId: string | null
+    photoFileId: string | null
+    photoUrl: string | null
+  }
   positionId: string | null
   experienceId: string | null
   ownedSkills: { skillId: string; skillLevelId: string }[]
@@ -290,6 +318,35 @@ export type MyMentorProfile = {
 }
 
 export const getMyMentorProfile = () => api<MyMentorProfile>('/me/mentor-profile')
+
+// Полная перезапись профиля ментора: берём текущий и меняем только переданное
+export async function putMentorProfile(changes: Partial<Record<'personal' | 'ownedSkills' | 'directionIds' | 'pricingModelId' | 'price', unknown>>) {
+  const current = await getMyMentorProfile()
+  const { personal } = current
+  return api<MyMentorProfile>('/me/mentor-profile', {
+    method: 'PUT',
+    body: {
+      personal: {
+        firstName: personal.firstName,
+        lastName: personal.lastName,
+        age: personal.age,
+        cityId: personal.cityId,
+        languageId: personal.languageId,
+        photoFileId: personal.photoFileId,
+      },
+      positionId: current.positionId,
+      experienceId: current.experienceId,
+      ownedSkills: current.ownedSkills,
+      directionIds: current.directionIds,
+      formatId: current.formatId,
+      availabilityId: current.availabilityId,
+      pricingModelId: current.pricingModelId,
+      price: current.price ?? '0.00',
+      hasFreeTrial: current.hasFreeTrial,
+      ...changes,
+    },
+  })
+}
 
 // Частичное обновление профиля: меняются только переданные поля
 export const patchMentorProfile = (body: object) => api<MyMentorProfile>('/me/mentor-profile', { method: 'PATCH', body })

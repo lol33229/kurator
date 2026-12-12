@@ -99,7 +99,7 @@ export function RequestsCard({ requests }: { requests: RequestRow[] }) {
 // Два лучших наставника по совместимости от ИИ
 function useSuggestions() {
   const catalog = useMentorCatalog()
-  const ai = useAiMatches(catalog.source === 'loading' ? null : catalog.profiles)
+  const ai = useAiMatches(catalog.source, catalog.profiles)
   // Вошедшему не показываем примеры, пока грузятся настоящие менторы
   if (catalog.source === 'loading') return []
   if (catalog.source !== 'backend') {

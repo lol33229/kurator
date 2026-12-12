@@ -122,7 +122,7 @@ export function receiveHandoff(user: SiteUser, messages: { from: 'user' | 'bot';
   store.set((list) => {
     const existing = list.find((chat) => chat.id === user.id)
     const chat: BotChat = existing
-      ? { ...existing, status: 'Ждёт оператора', messages: [...existing.messages, ...added] }
+      ? { ...existing, ...user, status: 'Ждёт оператора', messages: [...existing.messages, ...added] }
       : { ...user, status: 'Ждёт оператора', messages: added }
     // Свежий диалог — наверх списка
     return [chat, ...list.filter((item) => item.id !== user.id)]

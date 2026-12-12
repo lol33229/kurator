@@ -1,7 +1,7 @@
 import { useId, type FormEvent, type ReactNode } from 'react'
 import cardStyles from '@/shared/ui/DashboardCard/DashboardCard.module.css'
-import { LEVELS } from './editOptions'
 import type { SkillLevel } from './ProfileParts'
+import { useProfileOptions } from './profileOptions'
 import styles from './ProfileEdit.module.css'
 
 // Общие части режима редактирования секций профиля
@@ -98,9 +98,11 @@ type InputProps = {
   label?: string
   inputMode?: 'numeric' | 'text'
   maxLength?: number
+  // id списка <datalist> с подсказками
+  list?: string
 }
 
-export function TextInput({ id, value, onChange, placeholder, type = 'text', invalid, describedBy, disabled, label, inputMode, maxLength }: InputProps) {
+export function TextInput({ id, value, onChange, placeholder, type = 'text', invalid, describedBy, disabled, label, inputMode, maxLength, list }: InputProps) {
   return (
     <input
       id={id}
@@ -111,6 +113,7 @@ export function TextInput({ id, value, onChange, placeholder, type = 'text', inv
       disabled={disabled}
       inputMode={inputMode}
       maxLength={maxLength}
+      list={list}
       aria-label={label}
       aria-invalid={invalid || undefined}
       aria-describedby={describedBy}
@@ -206,9 +209,11 @@ type SkillRowsProps = {
 
 // Строки «навык — уровень» с удалением и добавлением
 export function SkillRows({ rows, onChange, popular = [], error }: SkillRowsProps) {
+  const { levels, skills } = useProfileOptions()
+  const listId = useId()
   const update = (index: number, patch: Partial<SkillLevel>) =>
     onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)))
-  const add = (skill = '') => onChange([...rows, { skill, level: LEVELS[0] }])
+  const add = (skill = '') => onChange([...rows, { skill, level: levels[0] }])
   const names = rows.map((row) => row.skill.trim().toLowerCase())
   const suggestions = popular.filter((skill) => !names.includes(skill.toLowerCase()))
 
@@ -223,12 +228,20 @@ export function SkillRows({ rows, onChange, popular = [], error }: SkillRowsProp
               label={`Навык ${index + 1}`}
               invalid={Boolean(error) && !row.skill.trim()}
               onChange={(skill) => update(index, { skill })}
+              list={skills.length ? listId : undefined}
             />
-            <Select value={row.level} options={LEVELS} label={`Уровень навыка ${row.skill || index + 1}`} onChange={(level) => update(index, { level })} />
+            <Select value={row.level} options={levels} label={`Уровень навыка ${row.skill || index + 1}`} onChange={(level) => update(index, { level })} />
             <RemoveButton label={`Удалить навык ${row.skill}`.trim()} onClick={() => onChange(rows.filter((_, i) => i !== index))} />
           </li>
         ))}
       </ul>
+      {skills.length > 0 && (
+        <datalist id={listId}>
+          {skills.map((skill) => (
+            <option key={skill} value={skill} />
+          ))}
+        </datalist>
+      )}
       <ErrorText>{error}</ErrorText>
       <AddButton label="Добавить навык" onClick={() => add()} />
       {suggestions.length > 0 && (
@@ -244,3 +257,4 @@ export function SkillRows({ rows, onChange, popular = [], error }: SkillRowsProp
     </div>
   )
 }
+

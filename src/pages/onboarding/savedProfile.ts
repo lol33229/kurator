@@ -1,9 +1,8 @@
-// Анкета менти для ИИ-подбора. Пока бэкенд не считает подбор сам, храним её в браузере
-// и переводим значения анкеты (локальные или из справочников бэкенда) в термины ИИ-сервиса
+// Анкета из онбординга для подбора без входа: храним её в браузере в терминах ИИ-сервиса.
+// Вошедшему подбор считает ML-сервис по данным бэкенда (ml/kurator_ml/backend_profiles.py)
 
 import { catalogName } from '@/shared/api/catalogs'
 import type { StudentProfile } from '@/shared/api/matching'
-import type { MenteeProfile } from '@/shared/api/mentoring'
 import type { BasicInfo } from './BasicInfoStep'
 import type { Goal } from './GoalStep'
 import type { Preferences } from './PreferencesStep'
@@ -81,10 +80,6 @@ const code = (value: string) => {
   return CODES[name] ?? name
 }
 
-// Те же переводы для анкет менторов из бэкенда
-export const mlCode = code
-export const mlSkill = (name: string): string | undefined => SKILLS[name]
-
 const mapList = (values: string[], table: Record<string, string>) => [
   ...new Set(values.map((value) => table[catalogName(value)]).filter((value): value is string => Boolean(value))),
 ]
@@ -115,44 +110,6 @@ export function saveStudentProfile(basic: BasicInfo, preferences: Preferences, g
     window.localStorage.setItem(KEY, JSON.stringify(profile))
   } catch {
     // Хранилище недоступно — подбор будет по демо-анкете
-  }
-}
-
-// Уровень менти по самому высокому уровню его навыков
-function studentLevel(levels: string[]) {
-  if (levels.some((name) => /продвин|эксперт/i.test(name))) return 'advanced'
-  if (levels.some((name) => /уверен|средн/i.test(name))) return 'intermediate'
-  return 'basic'
-}
-
-const toMoney = (value: string | null) => (value ? Math.round(Number(value)) : undefined)
-
-// Анкета для ИИ из профиля менти на бэкенде; null — ИИ не с чем сравнивать
-export function studentFromBackend(profile: MenteeProfile): StudentProfile | null {
-  const skills = mapList(
-    profile.skills.map((item) => item.name),
-    SKILLS,
-  )
-  const tasks = mapList(
-    profile.tasks.map((item) => item.name),
-    TASKS,
-  )
-  if (skills.length === 0 || tasks.length === 0) return null
-  const goal = profile.goals[0]
-  return {
-    id: profile.userId,
-    first_name: profile.personal.firstName,
-    city: profile.personal.city.name,
-    language: code(profile.personal.language.name) || 'ru',
-    skills,
-    level: studentLevel(profile.ownedSkills.map((item) => item.level.name)),
-    tasks,
-    format: code(profile.format.name),
-    availability: code(profile.weeklyAvailability.name),
-    budget_from: toMoney(profile.budgetFrom),
-    budget_to: toMoney(profile.budgetTo),
-    goal: goal?.text ?? '',
-    deadline: goal ? code(goal.deadline.name) : '6m+',
   }
 }
 

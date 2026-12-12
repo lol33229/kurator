@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { catalogId, loadCatalog } from '@/shared/api/catalogs'
+import { uploadFile } from '@/shared/api/backend'
+import { userError } from './useServerSave'
+import type { SkillLevel } from './ProfileParts'
 import { getMentee, getMentor, menteeName, isActive, isLoggedIn, myId, pairProgress, shortName, type BackendAvailability, type Mentorship } from '@/shared/api/mentoring'
 import { avatarFor } from '@/shared/lib/avatar'
 import type { AvailabilityData, PersonalData } from './EditableSections'
@@ -145,3 +148,31 @@ export function useProfileData<T>(load: () => Promise<T>, demo: T): T | null {
   }, [load, demo])
   return data
 }
+
+// ---------- Сохранение: названия из формы → id справочников ----------
+
+// id по названию; если такого значения в справочнике нет — понятная ошибка
+export function requireId(kind: string, name: string, what: string) {
+  const id = catalogId(kind, name)
+  if (!id) throw userError(`${what} «${name}» нет в списке — выберите из подсказок`)
+  return id
+}
+
+export function skillIds(skills: SkillLevel[]) {
+  return skills.map((item) => ({
+    skillId: requireId('skills', item.skill, 'Навыка'),
+    skillLevelId: requireId('skill-levels', item.level, 'Уровня'),
+  }))
+}
+
+// Новое фото загружаем и отдаём его id; без нового — прежний id
+export async function photoId(photo: File | null, current: string | null) {
+  return photo ? (await uploadFile(photo, 'avatar')).id : current
+}
+
+export function ageNumber(age: string) {
+  return age.trim() ? Number(age) : null
+}
+
+// Год из формы: пусто → null
+export const yearOrNull = (value: string) => (value.trim() ? Number(value) : null)

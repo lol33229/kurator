@@ -81,6 +81,9 @@ async function toError(response: Response): Promise<Error> {
 
 let refreshing: Promise<boolean> | null = null
 
+// Сессия истекла и не обновилась — приложение отправляет на вход, а не в демо
+export const SESSION_LOST = 'kurator:session-lost'
+
 // Обновляем токен один раз, даже если сразу несколько запросов получили 401
 async function refresh(): Promise<boolean> {
   const session = getSession()
@@ -89,6 +92,7 @@ async function refresh(): Promise<boolean> {
     const response = await send('/session/refresh', { method: 'POST', body: { refreshToken: session.refreshToken }, auth: false })
     if (!response.ok) {
       saveSession(null)
+      window.dispatchEvent(new Event(SESSION_LOST))
       return false
     }
     const pair: TokenPair = await response.json()

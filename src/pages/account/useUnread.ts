@@ -1,0 +1,49 @@
+// Есть ли непрочитанное: от этого зависят зелёные точки в шапке
+import { useEffect, useState } from 'react'
+import { SEEN_EVENT, unreadCount } from '@/pages/messages/chatSeen'
+import { CHATS } from '@/pages/messages/messagesData'
+import { NOTIFICATIONS } from '@/pages/notifications/notificationsData'
+import { isLoggedIn, listConversations, listMessages, myId } from '@/shared/api/mentoring'
+
+const POLL_MS = 30_000
+
+// Без входа — по примерам на страницах
+const DEMO = {
+  messages: CHATS.some((chat) => chat.unread > 0),
+  notifications: NOTIFICATIONS.some((item) => item.unread),
+}
+
+async function hasUnreadMessages() {
+  const me = myId()
+  const conversations = await listConversations()
+  const counts = await Promise.all(
+    conversations.map(async (item) => unreadCount(item.id, await listMessages(item.id).catch(() => []), me)),
+  )
+  return counts.some((count) => count > 0)
+}
+
+export function useUnread() {
+  const loggedIn = isLoggedIn()
+  const [messages, setMessages] = useState(false)
+
+  useEffect(() => {
+    if (!loggedIn) return
+    let alive = true
+    const check = () =>
+      hasUnreadMessages()
+        .then((value) => alive && setMessages(value))
+        .catch(() => undefined)
+    check()
+    const timer = window.setInterval(check, POLL_MS)
+    window.addEventListener(SEEN_EVENT, check)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener(SEEN_EVENT, check)
+    }
+  }, [loggedIn])
+
+  if (!loggedIn) return DEMO
+  // Уведомлений бэкенд пока не присылает
+  return { messages, notifications: false }
+}

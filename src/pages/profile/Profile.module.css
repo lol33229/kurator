@@ -78,6 +78,16 @@
   cursor: pointer;
 }
 
+.chevron,
+.chevronOpen {
+  transition: transform 0.2s;
+}
+
+/* Раскрытый список — стрелка смотрит вниз */
+.chevronOpen {
+  transform: rotate(90deg);
+}
+
 .action:hover {
   filter: brightness(0.95);
 }

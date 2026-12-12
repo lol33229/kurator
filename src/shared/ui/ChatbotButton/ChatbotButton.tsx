@@ -27,6 +27,8 @@ let lastId = 0
 const nextId = () => String(++lastId)
 
 type ChatbotButtonProps = {
+  // Кто спрашивает: по id сервис различает диалоги
+  userId: string
   userName: string
   role: 'mentor' | 'mentee'
   // База знаний из админки; без неё сервис берёт встроенную
@@ -39,10 +41,10 @@ type ChatbotButtonProps = {
 }
 
 // Плавающая кнопка ИИ-помощника и его окно
-export function ChatbotButton({ userName, role, knowledge, onHandoff, curator = NO_CURATOR, onUserMessage }: ChatbotButtonProps) {
+export function ChatbotButton({ userId, userName, role, knowledge, onHandoff, curator = NO_CURATOR, onUserMessage }: ChatbotButtonProps) {
   const titleId = useId()
   const topics = topicsFor(role)
-  const greeting = `Здравствуйте, ${userName}! 👋 Я ИИ-помощник платформы. Подскажу, как работать с ${
+  const greeting = `Здравствуйте${userName ? `, ${userName}` : ''}! 👋 Я ИИ-помощник платформы. Подскажу, как работать с ${
     role === 'mentor' ? 'заявками, встречами и менти' : 'подбором наставников, заявками и встречами'
   }. Выберите вопрос ниже или напишите свой.`
 
@@ -117,7 +119,7 @@ export function ChatbotButton({ userName, role, knowledge, onHandoff, curator = 
     let answer: string
     let handoff: boolean
     try {
-      const reply = await askChatbot({ userId: `demo-${role}`, question, role, knowledge })
+      const reply = await askChatbot({ userId, question, role, knowledge })
       answer = reply.answer
       handoff = reply.handoff_to_curator
     } catch {

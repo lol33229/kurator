@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import chartIcon from '@/assets/icons/chart-mixed.svg'
-import { DIRECTIONS, GOAL_TERMS } from '@/pages/profile/editOptions'
 import { AddButton, EditCard, ErrorText, Field, RemoveButton, Select, TextInput, ToggleChips } from '@/pages/profile/ProfileEdit'
 import editStyles from '@/pages/profile/ProfileEdit.module.css'
 import { Progress, Section } from '@/pages/profile/ProfileParts'
 import { isGoodProgress } from '@/pages/profile/progress'
+import { useProfileOptions } from '@/pages/profile/profileOptions'
+import { useServerSave } from '@/pages/profile/useServerSave'
 import type { Goal } from './profileData'
 import styles from './StudentProfile.module.css'
 
@@ -14,10 +15,21 @@ type GoalErrors = Record<string, { title?: string; directions?: string }>
 const describe = (goal: Goal) =>
   goal.description ?? [`Срок — ${goal.term}`, goal.directions.join(', ')].filter(Boolean).join('. ')
 
-const emptyGoal = (): Goal => ({ id: `new-${Date.now()}`, title: '', term: GOAL_TERMS[1], directions: [], progress: 0 })
+const emptyGoal = (term: string): Goal => ({ id: `new-${Date.now()}`, title: '', term, directions: [], progress: 0 })
 
-export function GoalsSection({ initial }: { initial: Goal[] }) {
+// Бэкенд принимает цель не короче 20 символов
+const MIN_GOAL_LENGTH = 20
+
+type GoalsSectionProps = {
+  initial: Goal[]
+  // Сохранение на сервер; возвращает цели с id от сервера
+  onSave?: (goals: Goal[]) => Promise<Goal[]>
+}
+
+export function GoalsSection({ initial, onSave }: GoalsSectionProps) {
   const [goals, setGoals] = useState(initial)
+  const server = useServerSave()
+  const options = useProfileOptions()
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
   const [errors, setErrors] = useState<GoalErrors>({})
@@ -28,11 +40,15 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
   const update = (id: string, patch: Partial<Goal>) =>
     setDraft((list) => list.map((goal) => (goal.id === id ? { ...goal, ...patch } : goal)))
 
-  const save = () => {
+  const save = async () => {
     const next: GoalErrors = {}
     for (const goal of draft) {
       const error = {
-        title: goal.title.trim() ? undefined : 'Введите цель',
+        title: !goal.title.trim()
+          ? 'Введите цель'
+          : options.backend && goal.title.trim().length < MIN_GOAL_LENGTH
+            ? `Опишите цель подробнее — от ${MIN_GOAL_LENGTH} символов`
+            : undefined,
         directions: goal.directions.length ? undefined : 'Выберите хотя бы одно направление',
       }
       if (error.title || error.directions) next[goal.id] = error
@@ -41,13 +57,14 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
     setListError(draft.length ? undefined : 'Добавьте хотя бы одну цель')
     if (Object.keys(next).length > 0 || draft.length === 0) return
     // Если цель переименовали, старое описание больше не подходит
-    setGoals(
-      draft.map((goal) => {
-        const before = goals.find((item) => item.id === goal.id)
-        const changed = !before || before.title !== goal.title.trim() || before.term !== goal.term
-        return { ...goal, title: goal.title.trim(), description: changed ? undefined : goal.description }
-      }),
-    )
+    const result: Goal[] = draft.map((goal) => {
+      const before = goals.find((item) => item.id === goal.id)
+      const changed = !before || before.title !== goal.title.trim() || before.term !== goal.term
+      return { ...goal, title: goal.title.trim(), description: changed ? undefined : goal.description }
+    })
+    let saved = result
+    if (onSave && !(await server.run(async () => void (saved = await onSave(result))))) return
+    setGoals(saved)
     setEditing(false)
   }
 
@@ -71,7 +88,7 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
                   )}
                 </Field>
                 <Field label="Срок достижения">
-                  {(id) => <Select id={id} value={goal.term} options={GOAL_TERMS} onChange={(term) => update(goal.id, { term })} />}
+                  {(id) => <Select id={id} value={goal.term} options={options.goalTerms} onChange={(term) => update(goal.id, { term })} />}
                 </Field>
                 <div className={editStyles.wide}>
                   <p className={editStyles.label}>
@@ -79,7 +96,7 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
                   </p>
                   <ToggleChips
                     label="Направление наставничества"
-                    options={DIRECTIONS}
+                    options={options.directions}
                     value={goal.directions}
                     invalid={Boolean(errors[goal.id]?.directions)}
                     onChange={(directions) => update(goal.id, { directions })}
@@ -99,7 +116,8 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
           ))}
         </ul>
         <ErrorText>{listError}</ErrorText>
-        <AddButton label="Добавить цель" onClick={() => setDraft((list) => [...list, emptyGoal()])} />
+        <AddButton label="Добавить цель" onClick={() => setDraft((list) => [...list, emptyGoal(options.goalTerms[1] ?? options.goalTerms[0])])} />
+        <ErrorText>{server.error}</ErrorText>
       </EditCard>
     )
   }
@@ -115,6 +133,7 @@ export function GoalsSection({ initial }: { initial: Goal[] }) {
           setDraft(goals)
           setErrors({})
           setListError(undefined)
+          server.reset()
           setEditing(true)
         },
       }}

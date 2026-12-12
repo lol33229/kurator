@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type DragEvent } from 'react'
-import { DIRECTIONS, cleanSkills } from '@/pages/profile/editOptions'
+import { cleanSkills } from '@/pages/profile/editOptions'
 import {
   AddButton,
   EditCard,
@@ -13,6 +13,8 @@ import {
 } from '@/pages/profile/ProfileEdit'
 import editStyles from '@/pages/profile/ProfileEdit.module.css'
 import { Section, SkillPairs } from '@/pages/profile/ProfileParts'
+import { useProfileOptions } from '@/pages/profile/profileOptions'
+import { useServerSave } from '@/pages/profile/useServerSave'
 import { EXPERIENCE, MENTORSHIP, PROJECTS, type Job } from './mentorProfileData'
 
 type Mentorship = typeof MENTORSHIP
@@ -97,7 +99,15 @@ function validateJobs(jobs: Job[]) {
   return errors
 }
 
-export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = PROJECTS }: { initialJobs?: Job[]; initialProjects?: Project[] }) {
+type ExperienceSectionProps = {
+  initialJobs?: Job[]
+  initialProjects?: Project[]
+  // Сохранение мест работы на сервер; возвращает их с id от сервера
+  onSaveJobs?: (jobs: Job[]) => Promise<Job[]>
+}
+
+export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = PROJECTS, onSaveJobs }: ExperienceSectionProps) {
+  const server = useServerSave()
   const [tab, setTab] = useState<Tab>('projects')
   const [jobs, setJobs] = useState(initialJobs)
   const [projects, setProjects] = useState<Project[]>(initialProjects)
@@ -118,6 +128,7 @@ export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = 
     setDraftFiles(files)
     setErrors({})
     setFileError(undefined)
+    server.reset()
     setEditing(true)
   }
 
@@ -136,16 +147,16 @@ export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = 
     addFiles([...event.dataTransfer.files])
   }
 
-  const save = () => {
+  const save = async () => {
     const next = validateJobs(draftJobs)
     setErrors(next)
     if (Object.keys(next).length > 0) return
     // Места работы показываем по порядку: от ранних к текущему
-    setJobs(
-      draftJobs
-        .map((job) => ({ ...job, company: job.company.trim(), position: job.position.trim(), to: job.current ? '' : job.to }))
-        .sort((a, b) => Number(a.from) - Number(b.from)),
-    )
+    let result = draftJobs
+      .map((job) => ({ ...job, company: job.company.trim(), position: job.position.trim(), to: job.current ? '' : job.to }))
+      .sort((a, b) => Number(a.from) - Number(b.from))
+    if (onSaveJobs && !(await server.run(async () => void (result = await onSaveJobs(result))))) return
+    setJobs(result)
     setProjects(textToProjects(draftProjects))
     setFiles(draftFiles)
     setEditing(false)
@@ -262,6 +273,7 @@ export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = 
             </ul>
           )}
         </div>
+        <ErrorText>{server.error}</ErrorText>
       </EditCard>
     )
   }
@@ -317,7 +329,15 @@ export function ExperienceSection({ initialJobs = EXPERIENCE, initialProjects = 
   )
 }
 
-export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorship }) {
+type MentorshipSectionProps = {
+  initial?: Mentorship
+  // Сохранение направлений на сервер; желаемого уровня менти там нет
+  onSave?: (data: Mentorship) => Promise<void>
+}
+
+export function MentorshipSection({ initial = MENTORSHIP, onSave }: MentorshipSectionProps) {
+  const server = useServerSave()
+  const options = useProfileOptions()
   const [data, setData] = useState(initial)
   const [draft, setDraft] = useState(initial)
   const [editing, setEditing] = useState(false)
@@ -325,15 +345,18 @@ export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorsh
   const title = 'Наставничество'
   const subtitle = 'Ваш подход, направления и предпочтения'
 
-  const save = () => {
+  const save = async () => {
     const menteeLevels = cleanSkills(draft.menteeLevels)
     const next = {
       directions: draft.directions.length ? undefined : 'Выберите хотя бы одно направление',
-      levels: menteeLevels.length ? undefined : 'Добавьте хотя бы один навык',
+      // На сервере уровня менти нет — там поле необязательное
+      levels: menteeLevels.length || options.backend ? undefined : 'Добавьте хотя бы один навык',
     }
     setErrors(next)
     if (next.directions || next.levels) return
-    setData({ directions: DIRECTIONS.filter((item) => draft.directions.includes(item)), menteeLevels })
+    const result = { directions: options.directions.filter((item) => draft.directions.includes(item)), menteeLevels }
+    if (onSave && !(await server.run(() => onSave(result)))) return
+    setData(result)
     setEditing(false)
   }
 
@@ -345,7 +368,7 @@ export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorsh
         </p>
         <ToggleChips
           label="Направления наставничества"
-          options={DIRECTIONS}
+          options={options.directions}
           value={draft.directions}
           invalid={Boolean(errors.directions)}
           onChange={(directions) => setDraft({ ...draft, directions })}
@@ -355,6 +378,7 @@ export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorsh
           <SectionLabel note="по навыкам">Желаемый уровень менти</SectionLabel>
           <SkillRows rows={draft.menteeLevels} onChange={(menteeLevels) => setDraft({ ...draft, menteeLevels })} error={errors.levels} />
         </div>
+        <ErrorText>{server.error}</ErrorText>
       </EditCard>
     )
   }
@@ -368,6 +392,7 @@ export function MentorshipSection({ initial = MENTORSHIP }: { initial?: Mentorsh
         onClick: () => {
           setDraft(data)
           setErrors({})
+          server.reset()
           setEditing(true)
         },
       }}

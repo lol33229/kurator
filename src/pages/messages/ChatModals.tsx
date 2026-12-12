@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Modal } from '@/shared/ui/Modal/Modal'
 import styles from './ChatModals.module.css'
 
@@ -65,6 +65,9 @@ function ChatDialog({ title, subtitle, submitLabel, canSubmit, onSubmit, onClose
 
 export type Meeting = { topic: string; date: string; time: string; duration: string; format: string }
 
+// Свободное окно для встречи (в часах этого компьютера)
+export type Slot = { start: Date; end: Date }
+
 const DURATIONS: Option<string>[] = [
   { value: '30 мин', label: '30 мин' },
   { value: '1 час', label: '1 час' },
@@ -76,19 +79,61 @@ const FORMATS: Option<string>[] = [
   { value: 'Очно', label: 'Очно' },
 ]
 
+const pad = (value: number) => String(value).padStart(2, '0')
+const dateValue = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+const timeValue = (date: Date) => `${pad(date.getHours())}:${pad(date.getMinutes())}`
+
 // Завтрашняя дата в формате поля date
 function tomorrow() {
   const date = new Date()
   date.setDate(date.getDate() + 1)
-  const pad = (value: number) => String(value).padStart(2, '0')
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+  return dateValue(date)
 }
 
-export function MeetingModal({ recipient, onSubmit, onClose }: { recipient: string; onSubmit: (meeting: Meeting) => void; onClose: () => void }) {
+// «Вт, 15 дек · 20:00–22:00»
+const slotLabel = (slot: Slot) =>
+  `${slot.start.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'short' }).replace('.', '')} · ${timeValue(slot.start)}–${timeValue(slot.end)}`
+
+type MeetingModalProps = {
+  recipient: string
+  onSubmit: (meeting: Meeting) => void
+  onClose: () => void
+  chatId?: string
+  // Общие свободные окна для чата; без функции подсказки не показываем
+  loadSlots?: (chatId: string) => Promise<Slot[]>
+}
+
+export function MeetingModal({ recipient, onSubmit, onClose, chatId, loadSlots }: MeetingModalProps) {
   const id = useId()
   const [topic, setTopic] = useState('')
   const [date, setDate] = useState(tomorrow)
   const [time, setTime] = useState('17:00')
+  // null — окна ещё грузятся
+  const [slots, setSlots] = useState<Slot[] | null>(loadSlots ? null : [])
+
+  useEffect(() => {
+    if (!loadSlots || !chatId) return
+    let alive = true
+    loadSlots(chatId)
+      .then((list) => {
+        if (!alive) return
+        setSlots(list)
+        // Сразу подставляем ближайшее окно
+        if (list[0]) {
+          setDate(dateValue(list[0].start))
+          setTime(timeValue(list[0].start))
+        }
+      })
+      .catch(() => alive && setSlots([]))
+    return () => {
+      alive = false
+    }
+  }, [loadSlots, chatId])
+
+  const pick = (slot: Slot) => {
+    setDate(dateValue(slot.start))
+    setTime(timeValue(slot.start))
+  }
   const [duration, setDuration] = useState('1 час')
   const [format, setFormat] = useState('Онлайн')
   const canSubmit = topic.trim() !== '' && date !== '' && time !== ''
@@ -112,6 +157,33 @@ export function MeetingModal({ recipient, onSubmit, onClose }: { recipient: stri
         value={topic}
         onChange={(event) => setTopic(event.target.value)}
       />
+      {loadSlots && (
+        <div className={styles.slots}>
+          <p className={styles.label}>Свободные окна у вас обоих</p>
+          {slots === null && <p className={styles.slotsNote}>Ищем свободное время…</p>}
+          {slots?.length === 0 && (
+            <p className={styles.slotsNote}>Общих окон на две недели нет — проверьте расписание в профиле.</p>
+          )}
+          {slots && slots.length > 0 && (
+            <div className={styles.slotList}>
+              {slots.map((slot) => {
+                const active = dateValue(slot.start) === date && timeValue(slot.start) === time
+                return (
+                  <button
+                    key={slot.start.toISOString()}
+                    type="button"
+                    className={[styles.slot, active && styles.slotActive].filter(Boolean).join(' ')}
+                    aria-pressed={active}
+                    onClick={() => pick(slot)}
+                  >
+                    {slotLabel(slot)}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      )}
       <div className={styles.row}>
         <div>
           <label className={styles.label} htmlFor={`${id}-date`}>
