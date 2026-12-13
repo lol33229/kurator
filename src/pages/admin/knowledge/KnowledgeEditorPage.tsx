@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
 import { Crumbs, PageTitle } from '../AdminParts'
 import styles from './Knowledge.module.css'
-import { addKnowledge, updateKnowledge, useKnowledge } from './knowledgeStore'
+import { addKnowledge, OFFLINE, updateKnowledge, useKnowledge } from './knowledgeStore'
 
 // Форма нового материала; с id в адресе — редактирование
 export function KnowledgeEditorPage() {
@@ -28,13 +28,11 @@ export function KnowledgeEditorPage() {
     event.preventDefault()
     if (!ready) return
     const data = { title: title.trim(), questions: filled, answer: answer.trim() }
-    if (editing) {
-      updateKnowledge(editing.id, data)
-      navigate(back, { state: { toast: 'Изменения сохранены' } })
-    } else {
-      addKnowledge(data)
-      navigate(back, { state: { toast: 'Материал добавлен' } })
-    }
+    const saved = editing ? updateKnowledge(editing.id, data) : addKnowledge(data)
+    const done = editing ? 'Изменения сохранены' : 'Материал добавлен'
+    saved
+      .then(() => navigate(back, { state: { toast: done } }))
+      .catch(() => navigate(back, { state: { toast: OFFLINE } }))
   }
 
   return (

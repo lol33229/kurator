@@ -34,6 +34,10 @@ import { RegisterPage } from '@/pages/register/RegisterPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
 import { StudentProfilePage } from '@/pages/student/profile/StudentProfilePage'
 import { StudentHomePage } from '@/pages/student/StudentHomePage'
+import { EventsPage } from '@/pages/lists/EventsPage'
+import { GoalsPage } from '@/pages/lists/GoalsPage'
+import { MyPairsPage } from '@/pages/lists/PairsPage'
+import { RequestsPage } from '@/pages/lists/RequestsPage'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
 
 export const router = createBrowserRouter([
@@ -56,20 +60,20 @@ export const router = createBrowserRouter([
       { path: '/notifications', element: <NotificationsPage /> },
       { path: '/settings', element: <SettingsPage /> },
       { path: '/student', element: <StudentHomePage /> },
-      { path: '/student/requests', element: <PagePlaceholder title="Мои заявки" /> },
-      { path: '/student/events', element: <PagePlaceholder title="События" /> },
-      { path: '/student/goals', element: <PagePlaceholder title="Мои цели" /> },
+      { path: '/student/requests', element: <RequestsPage role="mentee" /> },
+      { path: '/student/events', element: <EventsPage /> },
+      { path: '/student/goals', element: <GoalsPage /> },
       { path: '/student/profile', element: <StudentProfilePage /> },
-      { path: '/student/history', element: <PagePlaceholder title="История наставничества" /> },
+      { path: '/student/history', element: <MyPairsPage role="mentee" mode="history" /> },
       { path: '/student/reviews', element: <PagePlaceholder title="Отзывы" /> },
       { path: '/mentor', element: <MentorHomePage /> },
-      { path: '/mentor/requests', element: <PagePlaceholder title="Запросы менти" /> },
+      { path: '/mentor/requests', element: <RequestsPage role="mentor" /> },
       { path: '/mentor/requests/:id', element: <MenteeRequestPage /> },
-      { path: '/mentor/events', element: <PagePlaceholder title="События" /> },
-      { path: '/mentor/mentees', element: <PagePlaceholder title="Мои менти" /> },
+      { path: '/mentor/events', element: <EventsPage /> },
+      { path: '/mentor/mentees', element: <MyPairsPage role="mentor" mode="mentees" /> },
       { path: '/mentor/mentees/:id', element: <MenteePage /> },
       { path: '/mentor/profile', element: <MentorProfilePage /> },
-      { path: '/mentor/history', element: <PagePlaceholder title="История наставничества" /> },
+      { path: '/mentor/history', element: <MyPairsPage role="mentor" mode="history" /> },
       { path: '/mentor/reviews', element: <PagePlaceholder title="Отзывы" /> },
       // Кабинет куратора — это панель куратора
       { path: '/curator', element: <Navigate to="/admin" replace /> },

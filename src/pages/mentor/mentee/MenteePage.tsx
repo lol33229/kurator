@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { MENTEE_CRITERIA } from '@/pages/reviews/criteria'
 import { ReviewModal } from '@/pages/reviews/ReviewModal'
+import { ListLayout } from '@/pages/lists/ListLayout'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { MENTOR } from '../data'
@@ -21,7 +22,11 @@ export function MenteePage() {
       const { mentee, hasMeeting } = remote.data
       return <MenteeView key={id} mentee={mentee} score={mentee.compatibility} hasMeeting={hasMeeting} backend />
     }
-    return <PagePlaceholder title={remote.failed ? 'Менти не найден' : 'Загружаем менти…'} note="" />
+    return (
+      <ListLayout title={remote.failed ? 'Менти не найден' : 'Менти'} subtitle={remote.failed ? 'Возможно, пара уже завершена' : 'Загружаем…'}>
+        {null}
+      </ListLayout>
+    )
   }
   const mentee = findMentee(id)
   if (!mentee) return <PagePlaceholder title="Менти не найден" />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { loadProfileOptions } from './profileOptions'
 import { catalogId, loadCatalog } from '@/shared/api/catalogs'
 import { uploadFile } from '@/shared/api/backend'
 import { userError } from './useServerSave'
@@ -139,6 +140,8 @@ export function useProfileData<T>(load: () => Promise<T>, demo: T): T | null {
   useEffect(() => {
     if (!isLoggedIn()) return
     let alive = true
+    // Справочники для форм грузим сразу, а не после профиля
+    loadProfileOptions().catch(() => undefined)
     load()
       .then((value) => alive && setData(value))
       .catch(() => alive && setData(demo))

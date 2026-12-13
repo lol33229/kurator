@@ -2,10 +2,12 @@
 import { useEffect, useState } from 'react'
 import { SEEN_EVENT, unreadCount } from '@/pages/messages/chatSeen'
 import { CHATS } from '@/pages/messages/messagesData'
+import { loadNotifications, NOTIFICATIONS_SEEN_EVENT } from '@/pages/notifications/backendNotifications'
 import { NOTIFICATIONS } from '@/pages/notifications/notificationsData'
 import { isLoggedIn, listConversations, listMessages, myId } from '@/shared/api/mentoring'
 
 const POLL_MS = 30_000
+const NOTIFICATIONS_POLL_MS = 90_000
 
 // Без входа — по примерам на страницах
 const DEMO = {
@@ -25,6 +27,7 @@ async function hasUnreadMessages() {
 export function useUnread() {
   const loggedIn = isLoggedIn()
   const [messages, setMessages] = useState(false)
+  const [notifications, setNotifications] = useState(false)
 
   useEffect(() => {
     if (!loggedIn) return
@@ -43,7 +46,26 @@ export function useUnread() {
     }
   }, [loggedIn])
 
+  // Уведомления собираем из нескольких списков — проверяем реже
+  useEffect(() => {
+    if (!loggedIn) return
+    let alive = true
+    const check = () =>
+      loadNotifications()
+        .then((items) => alive && setNotifications(items.some((item) => item.unread)))
+        .catch(() => undefined)
+    check()
+    const timer = window.setInterval(check, NOTIFICATIONS_POLL_MS)
+    window.addEventListener(NOTIFICATIONS_SEEN_EVENT, check)
+    window.addEventListener(SEEN_EVENT, check)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+      window.removeEventListener(NOTIFICATIONS_SEEN_EVENT, check)
+      window.removeEventListener(SEEN_EVENT, check)
+    }
+  }, [loggedIn])
+
   if (!loggedIn) return DEMO
-  // Уведомлений бэкенд пока не присылает
-  return { messages, notifications: false }
+  return { messages, notifications }
 }

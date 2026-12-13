@@ -173,6 +173,16 @@ export const listMentorships = () => listAll<Mentorship>('/mentorships')
 
 export const getMentorship = (id: string) => api<Mentorship>(`/mentorships/${id}`)
 
+export type EndReason = 'unsatisfactory' | 'goals_changed' | 'other'
+
+// Пара отработала свой срок
+export const completeMentorship = (id: string, reason?: string) =>
+  api<Mentorship>(`/mentorships/${id}/complete`, { method: 'POST', body: { reason: reason || null } })
+
+// Досрочное завершение с причиной
+export const terminateMentorship = (id: string, reasonCode: EndReason, reason?: string) =>
+  api<Mentorship>(`/mentorships/${id}/terminate`, { method: 'POST', body: { reasonCode, reason: reason || null } })
+
 // Сколько процентов срока пары уже прошло
 export function pairProgress(pair: Mentorship, now = Date.now()) {
   if (pair.endedAt) return 100
@@ -203,11 +213,11 @@ export type CalendarMeeting = {
   title: string | null
 }
 
-// Отменённые встречи в календаре не показываем
-export const listCalendar = async (from: Date, to: Date) =>
+// Отменённые встречи по умолчанию не показываем
+export const listCalendar = async (from: Date, to: Date, withCancelled = false) =>
   (
     await listAll<CalendarMeeting>(`/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`)
-  ).filter((meeting) => meeting.status !== 'cancelled')
+  ).filter((meeting) => withCancelled || meeting.status !== 'cancelled')
 
 export type Meeting = {
   id: string
@@ -223,6 +233,19 @@ export const createMeeting = (mentorshipId: string, startsAt: Date, endsAt: Date
     method: 'POST',
     body: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), locationOrUrl },
   })
+
+export const rescheduleMeeting = (id: string, startsAt: Date, endsAt: Date, reason?: string) =>
+  api<Meeting>(`/meetings/${id}/reschedule`, {
+    method: 'POST',
+    body: { startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), reason: reason || null },
+  })
+
+export const cancelMeeting = (id: string, reason?: string) =>
+  api<Meeting>(`/meetings/${id}/cancel`, { method: 'POST', body: { reason: reason || null } })
+
+// Итог прошедшей встречи: состоялась или нет
+export const setMeetingOutcome = (id: string, status: 'completed' | 'missed') =>
+  api<Meeting>(`/meetings/${id}/outcome`, { method: 'PUT', body: { status } })
 
 // ---------- Переписка ----------
 

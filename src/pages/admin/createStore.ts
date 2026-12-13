@@ -25,6 +25,7 @@ export function createStore<T>(initial: T, persistKey?: string) {
 
   return {
     use: () => useSyncExternalStore(subscribe, () => state),
+    get: () => state,
     set: (update: (state: T) => T) => {
       state = update(state)
       if (persistKey) save(persistKey, state)

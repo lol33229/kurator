@@ -1,0 +1,256 @@
+/* Страницы-списки: заявки, менти, события, история, цели */
+
+.main {
+  width: min(1208px, 100% - 2 * var(--page-gutter));
+  margin: 21px auto 0;
+  padding-bottom: 40px;
+}
+
+.head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.title {
+  font-size: 36px;
+  font-weight: 800;
+}
+
+.subtitle {
+  max-width: 640px;
+  margin-top: 16px;
+  color: var(--color-muted);
+  font-size: 18px;
+}
+
+.group {
+  margin-top: 28px;
+}
+
+.groupTitle {
+  margin-bottom: 12px;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.groupCount {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 20px 24px;
+  border-radius: 24px;
+  background: var(--color-surface);
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.avatar {
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.name {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.name a {
+  color: inherit;
+}
+
+.meta {
+  margin-top: 4px;
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.text {
+  margin-top: 6px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.side {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.green {
+  background: #ddf2e8;
+  color: #2e7d5b;
+}
+
+.gray {
+  background: #f0f0ec;
+  color: #4a5065;
+}
+
+.yellow {
+  background: #fff7e8;
+  color: #9a5b00;
+}
+
+.red {
+  background: #fdecec;
+  color: #b42318;
+}
+
+.button,
+.ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 18px;
+  border: none;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button {
+  background: var(--color-accent);
+  color: var(--color-text);
+}
+
+.ghost {
+  border: 1px solid var(--color-input-border);
+  background: transparent;
+  color: var(--color-text);
+}
+
+.button:disabled,
+.ghost:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.button:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.note {
+  margin-top: 28px;
+  color: var(--color-muted);
+}
+
+.empty {
+  margin-top: 28px;
+  padding: 32px 24px;
+  border-radius: 24px;
+  background: var(--color-surface);
+  text-align: center;
+}
+
+.empty a {
+  color: inherit;
+  font-weight: 600;
+}
+
+.progress {
+  width: 160px;
+  height: 8px;
+  margin-top: 8px;
+  border-radius: 4px;
+  background: var(--color-progress-todo);
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--color-accent);
+}
+
+/* Формы в диалогах */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.input {
+  padding: 10px 12px;
+  border: 1px solid var(--color-input-border);
+  border-radius: 10px;
+  background: var(--color-input-bg);
+  font: inherit;
+  font-weight: 400;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+
+.dialogActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.error {
+  margin-top: 10px;
+  color: var(--color-error);
+  font-size: 14px;
+}
+
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  font-weight: 400;
+}
+
+@media (max-width: 640px) {
+  .title {
+    font-size: 28px;
+  }
+
+  .item {
+    padding: 16px;
+  }
+}

@@ -4,7 +4,7 @@ import { Toast } from '@/shared/ui/Toast/Toast'
 import { Crumbs, PageTitle } from '../AdminParts'
 import { useRouteToast } from '../useRouteToast'
 import styles from './Knowledge.module.css'
-import { removeKnowledge, useKnowledge } from './knowledgeStore'
+import { OFFLINE, removeKnowledge, useKnowledge } from './knowledgeStore'
 
 // Просмотр материала: заголовок, формулировки вопроса и ответ бота
 export function KnowledgeItemPage() {
@@ -18,7 +18,8 @@ export function KnowledgeItemPage() {
 
   const remove = () => {
     removeKnowledge(item.id)
-    navigate('/admin/knowledge', { state: { toast: 'Материал удален' } })
+      .then(() => navigate('/admin/knowledge', { state: { toast: 'Материал удален' } }))
+      .catch(() => navigate('/admin/knowledge', { state: { toast: OFFLINE } }))
   }
 
   return (

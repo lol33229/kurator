@@ -34,7 +34,7 @@ type DialogProps = {
 }
 
 // Общий каркас окон чата: заголовок, поля, «Отмена» и главная кнопка
-function ChatDialog({ title, subtitle, submitLabel, canSubmit, onSubmit, onClose, children }: DialogProps) {
+export function ChatDialog({ title, subtitle, submitLabel, canSubmit, onSubmit, onClose, children }: DialogProps) {
   const titleId = useId()
   const submit = (event: FormEvent) => {
     event.preventDefault()
@@ -101,9 +101,11 @@ type MeetingModalProps = {
   chatId?: string
   // Общие свободные окна для чата; без функции подсказки не показываем
   loadSlots?: (chatId: string) => Promise<Slot[]>
+  // Перенос: без темы и формата, другие заголовок и кнопка
+  reschedule?: boolean
 }
 
-export function MeetingModal({ recipient, onSubmit, onClose, chatId, loadSlots }: MeetingModalProps) {
+export function MeetingModal({ recipient, onSubmit, onClose, chatId, loadSlots, reschedule }: MeetingModalProps) {
   const id = useId()
   const [topic, setTopic] = useState('')
   const [date, setDate] = useState(tomorrow)
@@ -136,27 +138,31 @@ export function MeetingModal({ recipient, onSubmit, onClose, chatId, loadSlots }
   }
   const [duration, setDuration] = useState('1 час')
   const [format, setFormat] = useState('Онлайн')
-  const canSubmit = topic.trim() !== '' && date !== '' && time !== ''
+  const canSubmit = (reschedule || topic.trim() !== '') && date !== '' && time !== ''
 
   return (
     <ChatDialog
-      title="Назначить встречу"
-      subtitle={`Приглашение получит ${recipient}`}
-      submitLabel="Отправить приглашение"
+      title={reschedule ? 'Перенести встречу' : 'Назначить встречу'}
+      subtitle={reschedule ? `Новое время увидит ${recipient}` : `Приглашение получит ${recipient}`}
+      submitLabel={reschedule ? 'Перенести' : 'Отправить приглашение'}
       canSubmit={canSubmit}
       onSubmit={() => onSubmit({ topic: topic.trim(), date, time, duration, format })}
       onClose={onClose}
     >
-      <label className={styles.label} htmlFor={`${id}-topic`}>
-        Тема
-      </label>
-      <input
-        id={`${id}-topic`}
-        className={styles.input}
-        placeholder="Например, разбор резюме"
-        value={topic}
-        onChange={(event) => setTopic(event.target.value)}
-      />
+      {!reschedule && (
+        <>
+          <label className={styles.label} htmlFor={`${id}-topic`}>
+            Тема
+          </label>
+          <input
+            id={`${id}-topic`}
+            className={styles.input}
+            placeholder="Например, разбор резюме"
+            value={topic}
+            onChange={(event) => setTopic(event.target.value)}
+          />
+        </>
+      )}
       {loadSlots && (
         <div className={styles.slots}>
           <p className={styles.label}>Свободные окна у вас обоих</p>
@@ -200,8 +206,12 @@ export function MeetingModal({ recipient, onSubmit, onClose, chatId, loadSlots }
       </div>
       <p className={styles.label}>Длительность</p>
       <Segments label="Длительность" options={DURATIONS} value={duration} onChange={setDuration} />
-      <p className={styles.label}>Формат</p>
-      <Segments label="Формат" options={FORMATS} value={format} onChange={setFormat} />
+      {!reschedule && (
+        <>
+          <p className={styles.label}>Формат</p>
+          <Segments label="Формат" options={FORMATS} value={format} onChange={setFormat} />
+        </>
+      )}
     </ChatDialog>
   )
 }

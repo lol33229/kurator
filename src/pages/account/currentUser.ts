@@ -20,6 +20,12 @@ export type CurrentUser = {
 }
 
 // Роль из аккаунта; null — не вошли
+// Куратор или администратор: им доступны диалоги и база знаний в ML-сервисе
+export function isStaffSession() {
+  const roles = getSession()?.account.roles ?? []
+  return roles.some((role) => /admin|curator/i.test(role))
+}
+
 export function sessionRole(): 'mentor' | 'mentee' | null {
   const account = getSession()?.account
   if (!account) return null

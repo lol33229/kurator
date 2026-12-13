@@ -13,9 +13,21 @@ from kurator_ml.backend_matching import StudentIncomplete, match_mentee, recomme
 from kurator_ml.chatbot import Chatbot
 from kurator_ml.moderation import Moderator
 from kurator_ml.recommender import Recommender
+from kurator_ml.support import (
+    HandoffRequest,
+    KnowledgeStore,
+    StatusRequest,
+    SupportChat,
+    SupportChats,
+    TextRequest,
+    is_staff,
+    who,
+)
 from kurator_ml.schemas import (
     ChatbotRequest,
     ChatbotResponse,
+    KnowledgeDocument,
+    KnowledgeList,
     RecommendationRequest,
     RecommendationResponse,
     ReviewModerationRequest,
@@ -39,7 +51,7 @@ app.add_middleware(
     allow_origins=CORS_ORIGINS,
     # Любой порт localhost, включая поддомены вроде mentor.localhost для второй вкладки
     allow_origin_regex=r"http://(([\w-]+\.)?localhost|127\.0\.0\.1)(:\d+)?",
-    allow_methods=["GET", "POST"],
+    allow_methods=["GET", "POST", "PUT"],
     # Authorization — токен пользователя для подбора по данным бэкенда
     allow_headers=["Content-Type", "Authorization"],
 )
@@ -47,6 +59,8 @@ app.add_middleware(
 recommender = Recommender()
 chatbot = Chatbot()
 moderator = Moderator()
+knowledge_store = KnowledgeStore()
+support_chats = SupportChats()
 
 
 @app.get("/health", tags=["Служебное"])
@@ -101,4 +115,84 @@ def moderate_review(request: ReviewModerationRequest) -> ReviewModerationRespons
 @app.post("/chatbot/ask", tags=["Чат-бот"])
 def ask_chatbot(request: ChatbotRequest) -> ChatbotResponse:
     """Ответ по базе знаний с источниками и уверенностью; если ответа нет — передаём куратору."""
+    if request.knowledge is None:
+        stored = knowledge_store.get()
+        if stored is not None:
+            request = request.model_copy(update={"knowledge": [KnowledgeDocument(**item) for item in stored]})
     return chatbot.ask(request)
+
+
+# ---------- База знаний ----------
+
+
+def _account(authorization: str | None) -> dict:
+    return _from_backend(lambda: who(_token(authorization)))
+
+
+def _staff(authorization: str | None) -> dict:
+    account = _account(authorization)
+    if not is_staff(account):
+        raise HTTPException(403, "Только для кураторов и администраторов")
+    return account
+
+
+@app.get("/knowledge", tags=["База знаний"])
+def get_knowledge() -> KnowledgeList:
+    """Материалы из админки; items = null, пока их не сохраняли."""
+    stored = knowledge_store.get()
+    return KnowledgeList(items=None if stored is None else [KnowledgeDocument(**item) for item in stored])
+
+
+@app.put("/knowledge", tags=["База знаний"])
+def put_knowledge(request: KnowledgeList, authorization: str | None = Header(None)) -> KnowledgeList:
+    """Сохранить всю базу целиком; только куратор или администратор."""
+    _staff(authorization)
+    items = request.items or []
+    knowledge_store.put([item.model_dump() for item in items])
+    return KnowledgeList(items=items)
+
+
+# ---------- Диалоги с куратором ----------
+
+
+def _chat(chat: dict | None) -> SupportChat:
+    if chat is None:
+        raise HTTPException(404, "Диалог не найден")
+    return SupportChat(**chat)
+
+
+@app.get("/support/chats/me", tags=["Куратор"])
+def my_support_chat(authorization: str | None = Header(None)) -> SupportChat | None:
+    """Диалог пользователя с куратором; null, если вопросов не передавали."""
+    chat = support_chats.of_user(_account(authorization)["id"])
+    return None if chat is None else SupportChat(**chat)
+
+
+@app.post("/support/chats/me/handoff", tags=["Куратор"])
+def handoff(request: HandoffRequest, authorization: str | None = Header(None)) -> SupportChat:
+    """Бот передал вопрос куратору вместе с репликами диалога."""
+    return SupportChat(**support_chats.handoff(_account(authorization)["id"], request))
+
+
+@app.post("/support/chats/me/messages", tags=["Куратор"])
+def my_support_message(request: TextRequest, authorization: str | None = Header(None)) -> SupportChat:
+    """Сообщение пользователя куратору, пока диалог не завершён."""
+    return _chat(support_chats.user_message(_account(authorization)["id"], request.text))
+
+
+@app.get("/support/chats", tags=["Куратор"])
+def all_support_chats(authorization: str | None = Header(None)) -> list[SupportChat]:
+    _staff(authorization)
+    return [SupportChat(**chat) for chat in support_chats.all()]
+
+
+@app.post("/support/chats/{chat_id}/messages", tags=["Куратор"])
+def curator_reply(chat_id: str, request: TextRequest, authorization: str | None = Header(None)) -> SupportChat:
+    _staff(authorization)
+    return _chat(support_chats.reply(chat_id, request.text))
+
+
+@app.post("/support/chats/{chat_id}/status", tags=["Куратор"])
+def support_status(chat_id: str, request: StatusRequest, authorization: str | None = Header(None)) -> SupportChat:
+    _staff(authorization)
+    return _chat(support_chats.set_status(chat_id, request.status))

@@ -140,6 +140,8 @@ class KnowledgeDocument(BaseModel):
     questions: list[str] = Field(default_factory=list)
     answer: str
     audience: Literal["all", "mentor", "mentee"] = "all"
+    # Дата правки из админки, для бота не нужна
+    updated: str | None = None
 
 
 class ChatbotRequest(BaseModel):
@@ -147,8 +149,12 @@ class ChatbotRequest(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
     role: Literal["mentor", "mentee"] | None = Field(None, description="Показываем материалы только для этой роли")
     knowledge: list[KnowledgeDocument] | None = Field(
-        None, description="База знаний из бэкенда; если не передана — встроенная"
+        None, description="База знаний; если не передана — сохранённая из админки или встроенная"
     )
+
+
+class KnowledgeList(BaseModel):
+    items: list[KnowledgeDocument] | None = Field(None, description="None — базу ещё не сохраняли")
 
 
 class ChatbotSource(BaseModel):

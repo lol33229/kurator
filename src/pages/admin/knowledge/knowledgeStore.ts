@@ -1,3 +1,5 @@
+import { isStaffSession } from '@/pages/account/currentUser'
+import { getKnowledge, putKnowledge } from '@/shared/api/support'
 import { createStore } from '../createStore'
 
 // Материал базы знаний: бот узнаёт вопрос по формулировкам и отвечает текстом answer
@@ -95,17 +97,32 @@ const ITEMS: KnowledgeItem[] = [
   },
 ]
 
-// Сохраняется в браузере, чтобы бот на сайте в другой вкладке видел правки
+// Копия в браузере; общая база лежит в ML-сервисе
 const store = createStore(ITEMS, 'kurator.knowledge.v1')
 
 export const useKnowledge = store.use
 
+// Берём сохранённую куратором базу; если сервис молчит — работаем с копией
+getKnowledge()
+  .then((items) => items && store.set(() => items.map((item) => ({ ...item, updated: item.updated ?? '' }))))
+  .catch(() => undefined)
+
+// Сервис не принял правку: она осталась только в этом браузере
+export const OFFLINE = 'Сохранено только в этом браузере: ML-сервис недоступен'
+
+// Правку куратора отправляем в сервис целиком; без входа куратора — только в браузере
+function change(update: (list: KnowledgeItem[]) => KnowledgeItem[]): Promise<void> {
+  store.set(update)
+  if (!isStaffSession()) return Promise.resolve()
+  return putKnowledge(store.get()).then(() => undefined)
+}
+
 const today = () => new Date().toLocaleDateString('ru-RU')
 
 export const addKnowledge = (item: Omit<KnowledgeItem, 'id' | 'updated'>) =>
-  store.set((list) => [{ ...item, id: crypto.randomUUID(), updated: today() }, ...list])
+  change((list) => [{ ...item, id: crypto.randomUUID(), updated: today() }, ...list])
 
 export const updateKnowledge = (id: string, patch: Omit<KnowledgeItem, 'id' | 'updated'>) =>
-  store.set((list) => list.map((item) => (item.id === id ? { ...item, ...patch, updated: today() } : item)))
+  change((list) => list.map((item) => (item.id === id ? { ...item, ...patch, updated: today() } : item)))
 
-export const removeKnowledge = (id: string) => store.set((list) => list.filter((item) => item.id !== id))
+export const removeKnowledge = (id: string) => change((list) => list.filter((item) => item.id !== id))

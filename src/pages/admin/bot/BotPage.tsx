@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { Avatar, Filters, PageTitle, Pill } from '../AdminParts'
 import styles from './Bot.module.css'
-import { CHAT_STATUSES, closeChat, sendReply, useChats, type BotChat } from './botStore'
+import { CHAT_STATUSES, closeChat, sendReply, useChats, useChatsSync, type BotChat } from './botStore'
 
 const FILTERS = ['Все', ...CHAT_STATUSES] as const
 type Filter = (typeof FILTERS)[number]
@@ -35,8 +35,10 @@ function Conversation({ chat, onClose }: { chat: BotChat; onClose: () => void })
   const send = (event?: FormEvent) => {
     event?.preventDefault()
     if (!text.trim()) return
-    sendReply(chat.id, text.trim())
+    const value = text.trim()
     setText('')
+    // Не отправилось — возвращаем текст в поле
+    sendReply(chat.id, value).catch(() => setText(value))
   }
 
   // Enter отправляет, Shift+Enter — перенос строки
@@ -118,7 +120,8 @@ function Conversation({ chat, onClose }: { chat: BotChat; onClose: () => void })
 // Диалоги ИИ-бота, где пользователь ждёт живого ответа куратора
 export function BotPage() {
   const { id } = useParams()
-  const chats = useChats()
+  const chats = useChats('admin')
+  useChatsSync('admin')
   const [filter, setFilter] = useState<Filter>('Все')
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [setToast])
@@ -168,7 +171,8 @@ export function BotPage() {
             chat={current}
             onClose={() => {
               closeChat(current.id)
-              setToast('Диалог завершён')
+                .then(() => setToast('Диалог завершён'))
+                .catch(() => setToast('Не получилось завершить диалог'))
             }}
           />
         ) : (

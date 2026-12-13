@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { acceptRequest, rejectRequest } from '@/shared/api/mentoring'
+import { ListLayout } from '@/pages/lists/ListLayout'
 import { PagePlaceholder } from '@/shared/ui/PagePlaceholder'
 import { useMenteeMatches } from '../matchProfiles'
 import { loadRequest, useBackendData, type BackendRequest } from './backendMentee'
@@ -168,7 +169,11 @@ export function MenteeRequestPage() {
   const remote = useBackendData(id, loadRequest)
   if (remote.backend) {
     if (remote.data) return <BackendRequestView key={id} data={remote.data} />
-    return <PagePlaceholder title={remote.failed ? 'Заявка не найдена' : 'Загружаем заявку…'} note="" />
+    return (
+      <ListLayout title={remote.failed ? 'Заявка не найдена' : 'Заявка'} subtitle={remote.failed ? 'Возможно, её уже отменили' : 'Загружаем…'}>
+        {null}
+      </ListLayout>
+    )
   }
   const mentee = findMentee(id)
   if (!mentee) return <PagePlaceholder title="Заявка не найдена" />

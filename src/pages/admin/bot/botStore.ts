@@ -1,3 +1,15 @@
+import { useEffect } from 'react'
+import { isStaffSession } from '@/pages/account/currentUser'
+import { isLoggedIn } from '@/shared/api/mentoring'
+import {
+  getMySupportChat,
+  handoffToCurator,
+  listSupportChats,
+  replySupportChat,
+  sendToCurator,
+  setSupportStatus,
+  type SupportChat,
+} from '@/shared/api/support'
 import { createStore } from '../createStore'
 
 export type ChatStatus = 'Ждёт оператора' | 'В работе' | 'Завершён'
@@ -92,28 +104,83 @@ const CHATS: BotChat[] = [
   },
 ]
 
-// Сохраняется в браузере: сайт и админка могут быть открыты в разных вкладках
+// Без входа — пример, сохранённый в браузере: сайт и админка могут быть открыты в разных вкладках
 const store = createStore(CHATS, 'kurator.botChats.v1')
+// После входа — диалоги из ML-сервиса
+const remote = createStore<BotChat[]>([])
 
-export const useChats = store.use
+// Где живут диалоги: admin — вся очередь куратора, site — свой диалог пользователя
+type Scope = 'admin' | 'site'
+const remoteFor = (scope: Scope) => (scope === 'admin' ? isStaffSession() : isLoggedIn())
+
+export function useChats(scope: Scope = 'admin') {
+  const local = store.use()
+  const server = remote.use()
+  return remoteFor(scope) ? server : local
+}
 
 const now = () => new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })
+
+const fromServer = (chat: SupportChat): BotChat => ({
+  id: chat.id,
+  userId: chat.user_id,
+  name: chat.name,
+  role: chat.role,
+  initials: chat.initials,
+  color: chat.color,
+  status: chat.status,
+  messages: chat.messages.map((message) => ({ id: message.id, from: message.from, text: message.text, time: clock(message.at) })),
+})
+
+// Ответ сервиса заменяет диалог в списке; свежий — наверх
+const upsert = (chat: SupportChat) => {
+  const next = fromServer(chat)
+  remote.set((list) => [next, ...list.filter((item) => item.id !== next.id)])
+}
+
+const SYNC_MS = 10_000
+
+// Подтягиваем диалоги из сервиса, пока экран открыт
+export function useChatsSync(scope: Scope, active = true) {
+  const enabled = active && remoteFor(scope)
+  useEffect(() => {
+    if (!enabled) return
+    let alive = true
+    const load = () =>
+      (scope === 'admin' ? listSupportChats() : getMySupportChat().then((chat) => (chat ? [chat] : [])))
+        .then((list) => alive && remote.set(() => list.map(fromServer)))
+        .catch(() => undefined)
+    load()
+    const timer = window.setInterval(load, SYNC_MS)
+    return () => {
+      alive = false
+      window.clearInterval(timer)
+    }
+  }, [enabled, scope])
+}
 
 const update = (id: string, change: (chat: BotChat) => BotChat) =>
   store.set((list) => list.map((chat) => (chat.id === id ? change(chat) : chat)))
 
 // Ответ куратора: диалог переходит в работу
-export const sendReply = (id: string, text: string) =>
+export async function sendReply(id: string, text: string) {
+  if (isStaffSession()) return upsert(await replySupportChat(id, text))
   update(id, (chat) => ({
     ...chat,
     status: 'В работе',
     messages: [...chat.messages, { id: crypto.randomUUID(), from: 'curator', text, time: now() }],
   }))
+}
 
 type SiteUser = { id: string; name: string; role: BotChat['role']; initials: string; color: string }
 
 // Бот на сайте передал вопрос куратору: добавляем новые реплики и ставим диалог в очередь
-export function receiveHandoff(user: SiteUser, messages: { from: 'user' | 'bot'; text: string }[]) {
+export async function receiveHandoff(user: SiteUser, messages: { from: 'user' | 'bot'; text: string }[]) {
+  if (isLoggedIn()) {
+    const { name, role, initials, color } = user
+    return upsert(await handoffToCurator({ name, role, initials, color }, messages))
+  }
   const time = now()
   const added: ChatMessage[] = [
     ...messages.map((message) => ({ id: crypto.randomUUID(), from: message.from, text: message.text, time })),
@@ -122,21 +189,25 @@ export function receiveHandoff(user: SiteUser, messages: { from: 'user' | 'bot';
   store.set((list) => {
     const existing = list.find((chat) => chat.id === user.id)
     const chat: BotChat = existing
-      ? { ...existing, ...user, status: 'Ждёт оператора', messages: [...existing.messages, ...added] }
-      : { ...user, status: 'Ждёт оператора', messages: added }
+      ? { ...existing, ...user, userId: user.id, status: 'Ждёт оператора', messages: [...existing.messages, ...added] }
+      : { ...user, userId: user.id, status: 'Ждёт оператора', messages: added }
     // Свежий диалог — наверх списка
     return [chat, ...list.filter((item) => item.id !== user.id)]
   })
 }
 
 // Пока диалог у куратора, сообщения пользователя идут ему, а не боту
-export const receiveUserMessage = (id: string, text: string) =>
+export async function receiveUserMessage(id: string, text: string) {
+  if (isLoggedIn()) return upsert(await sendToCurator(text))
   update(id, (chat) => ({ ...chat, messages: [...chat.messages, { id: crypto.randomUUID(), from: 'user', text, time: now() }] }))
+}
 
 // Куратор закрывает диалог, дальше снова отвечает бот
-export const closeChat = (id: string) =>
+export async function closeChat(id: string) {
+  if (isStaffSession()) return upsert(await setSupportStatus(id, 'Завершён'))
   update(id, (chat) => ({
     ...chat,
     status: 'Завершён',
     messages: [...chat.messages, { id: crypto.randomUUID(), from: 'system', text: 'Куратор завершил диалог', time: now() }],
   }))
+}

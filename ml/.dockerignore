@@ -1,0 +1,5 @@
+# В образ идут только pyproject.toml и kurator_ml
+*
+!pyproject.toml
+!kurator_ml/
+kurator_ml/__pycache__/

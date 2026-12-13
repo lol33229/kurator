@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { sessionRole, useCurrentUser } from '@/pages/account/currentUser'
-import { receiveHandoff, receiveUserMessage, useChats } from '@/pages/admin/bot/botStore'
+import { receiveHandoff, receiveUserMessage, useChats, useChatsSync } from '@/pages/admin/bot/botStore'
 import { useKnowledge } from '@/pages/admin/knowledge/knowledgeStore'
 import { MENTOR } from '@/pages/mentor/data'
 import { colorFor } from '@/pages/mentors/backendMentors'
@@ -46,10 +46,15 @@ export function RootLayout() {
   // Бот отвечает по базе знаний из админки
   const knowledge = useKnowledge()
   // Вопрос, на который бот не ответил, попадает во вкладку «ИИ-бот»
-  const handoff = useCallback((messages: HandoffMessage[]) => receiveHandoff(siteUser, messages), [siteUser])
+  const handoff = useCallback(
+    (messages: HandoffMessage[]) => void receiveHandoff(siteUser, messages).catch(() => undefined),
+    [siteUser],
+  )
 
   // Диалог этого пользователя во вкладке «ИИ-бот»: на связи ли куратор и что он ответил
-  const chat = useChats().find((item) => item.id === siteUser.id)
+  const chat = useChats('site').find((item) => (item.userId ?? item.id) === siteUser.id)
+  // В админке список ведёт страница «ИИ-бот»
+  useChatsSync('site', !isAdmin)
   const curator = useMemo<CuratorState>(
     () => ({
       active: chat !== undefined && chat.status !== 'Завершён',
@@ -57,7 +62,10 @@ export function RootLayout() {
     }),
     [chat],
   )
-  const toCurator = useCallback((text: string) => receiveUserMessage(siteUser.id, text), [siteUser.id])
+  const toCurator = useCallback(
+    (text: string) => void receiveUserMessage(siteUser.id, text).catch(() => undefined),
+    [siteUser.id],
+  )
   return (
     <>
       <Outlet />

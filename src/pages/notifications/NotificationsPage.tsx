@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import botIcon from '@/assets/notifications/bot.svg'
 import calendarIcon from '@/assets/notifications/calendar.svg'
@@ -12,6 +12,8 @@ import landingStyles from '@/pages/landing/LandingPage.module.css'
 import { plural } from '@/pages/mentors/data'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { AppHeader } from '@/pages/account/AppHeader'
+import { isLoggedIn } from '@/shared/api/mentoring'
+import { loadNotifications, markNotificationsSeen } from './backendNotifications'
 import {
   CATEGORY_TABS,
   NOTIFICATIONS,
@@ -43,23 +45,42 @@ const unreadLabel = (count: number) =>
 
 // Уведомления
 export function NotificationsPage() {
-  const [items, setItems] = useState(NOTIFICATIONS)
+  const loggedIn = isLoggedIn()
+  // После входа — собранные из данных бэкенда, без входа — пример
+  const [items, setItems] = useState<AppNotification[] | null>(loggedIn ? null : NOTIFICATIONS)
+  const [failed, setFailed] = useState(false)
   const [tab, setTab] = useState<Tab>('all')
   const [enabled, setEnabled] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [])
 
-  const unreadCount = items.filter((item) => item.unread).length
+  useEffect(() => {
+    if (!loggedIn) return
+    let alive = true
+    loadNotifications()
+      .then((list) => alive && setItems(list))
+      .catch(() => alive && setFailed(true))
+    return () => {
+      alive = false
+    }
+  }, [loggedIn])
+
+  const list = items ?? []
+
+  const unreadCount = list.filter((item) => item.unread).length
   const countFor = (value: Tab) =>
-    value === 'all' ? items.length : value === 'unread' ? unreadCount : items.filter((item) => item.category === value).length
-  const visible = items.filter((item) => tab === 'all' || (tab === 'unread' ? item.unread : item.category === tab))
+    value === 'all' ? list.length : value === 'unread' ? unreadCount : list.filter((item) => item.category === value).length
+  const visible = list.filter((item) => tab === 'all' || (tab === 'unread' ? item.unread : item.category === tab))
   const groups = [...new Set(visible.map((item) => item.group))]
 
-  const update = (id: string, change: Partial<AppNotification>) =>
-    setItems((list) => list.map((item) => (item.id === id ? { ...item, ...change } : item)))
+  const update = (id: string, change: Partial<AppNotification>) => {
+    if (loggedIn && change.unread === false) markNotificationsSeen([id])
+    setItems((current) => current && current.map((item) => (item.id === id ? { ...item, ...change } : item)))
+  }
 
   const markAllRead = () => {
-    setItems((list) => list.map((item) => ({ ...item, unread: false })))
+    if (loggedIn) markNotificationsSeen(list.map((item) => item.id))
+    setItems((current) => current && current.map((item) => ({ ...item, unread: false })))
     setToast('Все уведомления прочитаны')
   }
 
@@ -80,7 +101,13 @@ export function NotificationsPage() {
           <div>
             <h1 className={styles.title}>Уведомления</h1>
             <p className={styles.subtitle} aria-live="polite">
-              {unreadCount > 0 ? unreadLabel(unreadCount) : 'Все уведомления прочитаны'}
+              {!items
+                ? failed
+                  ? 'Не получилось загрузить уведомления'
+                  : 'Загружаем…'
+                : unreadCount > 0
+                  ? unreadLabel(unreadCount)
+                  : 'Все уведомления прочитаны'}
             </p>
           </div>
           <div className={styles.controls}>
@@ -125,7 +152,7 @@ export function NotificationsPage() {
           </div>
 
           <div className={styles.list} role="tabpanel">
-            {groups.length === 0 && <p className={styles.empty}>Здесь пока пусто</p>}
+            {items && groups.length === 0 && <p className={styles.empty}>Здесь пока пусто</p>}
             {groups.map((group) => (
               <div key={group} className={styles.group}>
                 <h2 className={styles.groupTitle}>{group}</h2>

@@ -107,7 +107,28 @@ async function refresh(): Promise<boolean> {
 // Роль появляется после анкеты, а старый токен выдан без неё — берём новый
 export const refreshSession = refresh
 
-export async function api<T>(path: string, options: Options = {}): Promise<T> {
+// Одинаковые GET за пару секунд отдаём из одного запроса: бэкенд медленный,
+// а шапка и страница часто спрашивают одно и то же одновременно
+const RECENT_MS = 3000
+const recent = new Map<string, { at: number; promise: Promise<unknown> }>()
+
+export function api<T>(path: string, options: Options = {}): Promise<T> {
+  const method = options.method ?? 'GET'
+  if (method !== 'GET') {
+    // Что-то изменили — прежние ответы больше не верны
+    recent.clear()
+    return request<T>(path, options)
+  }
+  const key = `${getSession()?.account.id ?? ''} ${path}`
+  const hit = recent.get(key)
+  if (hit && Date.now() - hit.at < RECENT_MS) return hit.promise as Promise<T>
+  const promise = request<T>(path, options)
+  recent.set(key, { at: Date.now(), promise })
+  promise.catch(() => recent.delete(key))
+  return promise
+}
+
+async function request<T>(path: string, options: Options): Promise<T> {
   let response = await send(path, options, getSession()?.accessToken)
   const staleRoles = response.status === 403 && getSession()?.account.roles.length === 0
   if ((response.status === 401 || staleRoles) && options.auth !== false && (await refresh())) {

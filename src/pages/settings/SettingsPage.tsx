@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router'
 import { useCurrentUser } from '@/pages/account/currentUser'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { getSession, logout, requestPasswordReset } from '@/shared/api/backend'
+import { logout, requestPasswordReset } from '@/shared/api/backend'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { AppHeader } from '@/pages/account/AppHeader'
 import { AccountForm, type Account } from './AccountForm'
+import { loadSaved, settingsKey } from './savedSettings'
 import styles from './Settings.module.css'
 
 type Topic = { id: string; title: string; text: string; on: boolean }
@@ -27,19 +28,6 @@ const CHANNELS = [
 
 // Пример для просмотра без входа
 const DEMO_ACCOUNT: Account = { email: 'alex.smirnov@mail.ru', passwordChanged: '2 ноября 2026' }
-
-// Настроек уведомлений на бэкенде пока нет — храним выбор на этом устройстве
-type Saved = { topics: Record<string, boolean>; channels: Record<string, boolean> }
-const settingsKey = () => `kurator.settings.${getSession()?.account.id ?? 'demo'}`
-
-function loadSaved(): Saved | null {
-  try {
-    const raw = window.localStorage.getItem(settingsKey())
-    return raw ? (JSON.parse(raw) as Saved) : null
-  } catch {
-    return null
-  }
-}
 
 function applySaved<T extends { id: string; on: boolean }>(list: T[], saved: Record<string, boolean> | undefined) {
   return list.map((item) => (saved && item.id in saved ? { ...item, on: saved[item.id] } : item))

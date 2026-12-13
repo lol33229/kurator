@@ -23,8 +23,32 @@ export type CuratorState = { active: boolean; replies: { id: string; text: strin
 
 const NO_CURATOR: CuratorState = { active: false, replies: [] }
 
-let lastId = 0
-const nextId = () => String(++lastId)
+const nextId = () => crypto.randomUUID()
+
+// История переживает перезагрузку: храним последние реплики и показанные ответы куратора
+const HISTORY_LIMIT = 60
+type History = { messages: Message[]; shown: string[] }
+const historyKey = (userId: string) => `kurator.botHistory.${userId}`
+
+function loadHistory(userId: string): History | null {
+  try {
+    const raw = window.localStorage.getItem(historyKey(userId))
+    return raw ? (JSON.parse(raw) as History) : null
+  } catch {
+    return null
+  }
+}
+
+function saveHistory(userId: string, history: History) {
+  try {
+    window.localStorage.setItem(
+      historyKey(userId),
+      JSON.stringify({ messages: history.messages.slice(-HISTORY_LIMIT), shown: history.shown.slice(-200) }),
+    )
+  } catch {
+    // Нет места или доступа — история останется до перезагрузки
+  }
+}
 
 type ChatbotButtonProps = {
   // Кто спрашивает: по id сервис различает диалоги
@@ -49,7 +73,10 @@ export function ChatbotButton({ userId, userName, role, knowledge, onHandoff, cu
   }. Выберите вопрос ниже или напишите свой.`
 
   const [open, setOpen] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([{ id: 'greeting', from: 'bot', text: greeting, synced: true, quiet: true }])
+  const [saved] = useState(() => loadHistory(userId))
+  const [messages, setMessages] = useState<Message[]>(
+    () => saved?.messages ?? [{ id: 'greeting', from: 'bot', text: greeting, synced: true, quiet: true }],
+  )
   const [draft, setDraft] = useState('')
   const [typing, setTyping] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
@@ -58,7 +85,11 @@ export function ChatbotButton({ userId, userName, role, knowledge, onHandoff, cu
   // Новый ответ куратора, пока окно закрыто
   const [unread, setUnread] = useState(false)
   // Ответы куратора, которые уже показаны; старые из прошлых сессий не дублируем
-  const shown = useRef(new Set(curator.replies.map((reply) => reply.id)))
+  const shown = useRef(new Set([...(saved?.shown ?? []), ...curator.replies.map((reply) => reply.id)]))
+
+  useEffect(() => {
+    saveHistory(userId, { messages, shown: [...shown.current] })
+  }, [userId, messages])
   const wasActive = useRef(curator.active)
 
   // Пришёл ответ куратора — добавляем в ленту

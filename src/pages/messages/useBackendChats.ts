@@ -17,6 +17,7 @@ import {
   type Conversation,
 } from '@/shared/api/mentoring'
 import { markSeen, unreadCount } from './chatSeen'
+import { meetingRange } from './meetingTime'
 import type { Meeting, Slot } from './ChatModals'
 import type { Chat, ChatMessage } from './messagesData'
 
@@ -72,8 +73,6 @@ async function toChat(conversation: Conversation, index: number, lastAt: Map<str
   }
 }
 
-// Длительность из формы встречи в минутах
-const MINUTES: Record<string, number> = { '30 мин': 30, '1 час': 60, '1,5 часа': 90 }
 
 export type BackendChats = {
   // null — работаем на примерах
@@ -190,8 +189,7 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
   const schedule = useCallback(async (chatId: string, meeting: Meeting) => {
     const pair = await pairFor(chatId)
     if (!pair) throw new Error('Нет пары')
-    const start = new Date(`${meeting.date}T${meeting.time}`)
-    const end = new Date(start.getTime() + (MINUTES[meeting.duration] ?? 60) * 60 * 1000)
+    const { start, end } = meetingRange(meeting)
     await createMeeting(pair.id, start, end, meeting.format)
   }, [pairFor])
 
