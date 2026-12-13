@@ -4,7 +4,7 @@ import { Filters, PageTitle, PersonCell, Pill } from '../AdminParts'
 import t from '../AdminTable.module.css'
 import { COMPLAINT_STATUSES } from '../adminData'
 import { useUsers } from '../users/usersStore'
-import { useComplaints } from './complaintsStore'
+import { personOf, useComplaints, useComplaintsSync } from './complaintsStore'
 import styles from './Complaints.module.css'
 
 const FILTERS = ['Все', ...COMPLAINT_STATUSES] as const
@@ -14,6 +14,7 @@ type Filter = (typeof FILTERS)[number]
 export function ComplaintsPage() {
   const [filter, setFilter] = useState<Filter>('Все')
   const users = useUsers()
+  useComplaintsSync()
   const visible = useComplaints().filter((complaint) => filter === 'Все' || complaint.status === filter)
 
   return (
@@ -38,7 +39,7 @@ export function ComplaintsPage() {
           </thead>
           <tbody>
             {visible.map((complaint) => {
-              const user = users.find((item) => item.id === complaint.userId)
+              const user = personOf(complaint, users)
               if (!user) return null
               return (
                 <tr key={complaint.id}>

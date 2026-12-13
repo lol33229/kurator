@@ -18,6 +18,8 @@ import {
 } from '@/shared/api/mentoring'
 import { markSeen, unreadCount } from './chatSeen'
 import { meetingRange } from './meetingTime'
+import { sendComplaint } from '@/shared/api/support'
+import { currentUserName } from '@/pages/account/currentUser'
 import type { Meeting, Slot } from './ChatModals'
 import type { Chat, ChatMessage } from './messagesData'
 
@@ -77,9 +79,13 @@ async function toChat(conversation: Conversation, index: number, lastAt: Map<str
 export type BackendChats = {
   // null — работаем на примерах
   chats: Chat[] | null
+  // Список чатов ещё грузится с бэкенда
+  loading: boolean
   // Чат, который надо открыть (пришли по кнопке «Написать»)
   openId: string | null
   send: (chatId: string, text: string) => Promise<void>
+  // Жалоба на собеседника этого чата
+  complain: (chatId: string, chatName: string, reason: string, comment: string) => Promise<void>
   schedule: (chatId: string, meeting: Meeting) => Promise<void>
   // Свободные окна пары на две недели; пусто — пары нет или окна не совпадают
   freeSlots: (chatId: string) => Promise<Slot[]>
@@ -91,6 +97,7 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
   // Вошедшему сразу пустой список (идёт загрузка); null — примеры без входа или при ошибке
   const [chats, setChats] = useState<Chat[] | null>(() => (isLoggedIn() ? [] : null))
   const [openId, setOpenId] = useState<string | null>(null)
+  const [loading, setLoading] = useState(() => isLoggedIn())
   const conversations = useRef(new Map<string, Conversation>())
   // Время последнего сообщения в каждом чате
   const lastAt = useRef(new Map<string, string>())
@@ -108,7 +115,12 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
       if (!alive) return
       setChats(loaded)
       setOpenId(opened?.id ?? null)
-    })().catch(() => alive && setChats(null))
+      setLoading(false)
+    })().catch(() => {
+      if (!alive) return
+      setChats(null)
+      setLoading(false)
+    })
     return () => {
       alive = false
     }
@@ -167,6 +179,22 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
     }
   }, [])
 
+  const complain = useCallback(async (chatId: string, chatName: string, reason: string, comment: string) => {
+    const conversation = conversations.current.get(chatId)
+    if (!conversation) throw new Error('Нет чата')
+    const iAmMentor = conversation.mentorId === myId()
+    const me = await currentUserName()
+    await sendComplaint({
+      target_id: iAmMentor ? conversation.menteeId : conversation.mentorId,
+      target_name: chatName,
+      target_role: iAmMentor ? 'Менти' : 'Ментор',
+      from_name: me,
+      from_role: iAmMentor ? 'Ментор' : 'Менти',
+      reason,
+      comment,
+    })
+  }, [])
+
   // Активная пара с собеседником этого чата
   const pairFor = useCallback(async (chatId: string) => {
     const conversation = conversations.current.get(chatId)
@@ -199,5 +227,5 @@ export function useBackendChats(mentorToOpen: string | null): BackendChats {
     setChats((list) => list?.map((chat) => (chat.id === chatId && chat.unread > 0 ? { ...chat, unread: 0 } : chat)) ?? null)
   }, [])
 
-  return { chats, openId, send, schedule, freeSlots, markRead }
+  return { chats, loading, openId, send, complain, schedule, freeSlots, markRead }
 }

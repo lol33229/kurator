@@ -134,6 +134,8 @@ export type Complaint = {
   comment: string
   date: string
   status: ComplaintStatus
+  // Жалоба с сайта: пользователя бэкенда нет в списке админки
+  target?: { name: string; role: UserRole; color: string }
 }
 
 export const COMPLAINTS: Complaint[] = [

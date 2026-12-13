@@ -8,6 +8,9 @@ import { isLoggedIn, listConversations, listMessages, myId } from '@/shared/api/
 
 const POLL_MS = 30_000
 const NOTIFICATIONS_POLL_MS = 90_000
+// Бэкенд обрабатывает запросы по очереди: сначала даём загрузиться самой странице
+const FIRST_CHECK_MS = 6_000
+const FIRST_NOTIFICATIONS_MS = 12_000
 
 // Без входа — по примерам на страницах
 const DEMO = {
@@ -36,11 +39,12 @@ export function useUnread() {
       hasUnreadMessages()
         .then((value) => alive && setMessages(value))
         .catch(() => undefined)
-    check()
+    const first = window.setTimeout(check, FIRST_CHECK_MS)
     const timer = window.setInterval(check, POLL_MS)
     window.addEventListener(SEEN_EVENT, check)
     return () => {
       alive = false
+      window.clearTimeout(first)
       window.clearInterval(timer)
       window.removeEventListener(SEEN_EVENT, check)
     }
@@ -54,12 +58,13 @@ export function useUnread() {
       loadNotifications()
         .then((items) => alive && setNotifications(items.some((item) => item.unread)))
         .catch(() => undefined)
-    check()
+    const first = window.setTimeout(check, FIRST_NOTIFICATIONS_MS)
     const timer = window.setInterval(check, NOTIFICATIONS_POLL_MS)
     window.addEventListener(NOTIFICATIONS_SEEN_EVENT, check)
     window.addEventListener(SEEN_EVENT, check)
     return () => {
       alive = false
+      window.clearTimeout(first)
       window.clearInterval(timer)
       window.removeEventListener(NOTIFICATIONS_SEEN_EVENT, check)
       window.removeEventListener(SEEN_EVENT, check)

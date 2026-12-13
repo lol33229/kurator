@@ -1,5 +1,7 @@
 """Диалоги с куратором: бот передал вопрос, куратор отвечает из админки."""
 
+import hmac
+import os
 import time
 import uuid
 from datetime import UTC, datetime
@@ -73,6 +75,12 @@ def who(token: str) -> dict[str, Any]:
     account = get("/me", token)
     _me_cache[token] = (time.monotonic(), account)
     return account
+
+
+def curator_key_ok(key: str | None) -> bool:
+    """Ключ куратора для локального показа; на сервере ML_CURATOR_KEY не задают."""
+    expected = os.getenv("ML_CURATOR_KEY", "").strip()
+    return bool(expected and key) and hmac.compare_digest(expected, key.strip())
 
 
 def is_staff(account: dict[str, Any]) -> bool:

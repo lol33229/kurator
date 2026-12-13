@@ -3,6 +3,9 @@ import { getSession, refreshSession } from './backend'
 import type { KnowledgeDocument } from './chatbot'
 import { ML_URL } from './ml'
 
+// Ключ куратора для локального показа без аккаунта куратора (.env.local)
+export const CURATOR_KEY: string = import.meta.env.VITE_ML_CURATOR_KEY ?? ''
+
 async function ml<T>(path: string, init: { method?: string; body?: unknown; auth?: boolean } = {}): Promise<T> {
   const call = () =>
     fetch(`${ML_URL}${path}`, {
@@ -10,6 +13,7 @@ async function ml<T>(path: string, init: { method?: string; body?: unknown; auth
       headers: {
         ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(init.auth === false ? {} : { Authorization: `Bearer ${getSession()?.accessToken ?? ''}` }),
+        ...(init.auth !== false && CURATOR_KEY ? { 'X-Curator-Key': CURATOR_KEY } : {}),
       },
       body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
       signal: AbortSignal.timeout(30_000),
@@ -62,3 +66,33 @@ export const replySupportChat = (id: string, text: string) =>
 
 export const setSupportStatus = (id: string, status: SupportStatus) =>
   ml<SupportChat>(`/support/chats/${id}/status`, { method: 'POST', body: { status } })
+
+// ---------- Жалобы ----------
+
+export type ComplaintStatus = 'Новая' | 'На рассмотрении' | 'Решена'
+type Role = 'Ментор' | 'Менти'
+
+export type ComplaintDraft = {
+  target_id: string
+  target_name: string
+  target_role: Role
+  from_name: string
+  from_role: Role
+  reason: string
+  comment: string
+}
+
+export type StoredComplaint = ComplaintDraft & {
+  id: string
+  number: number
+  from_id: string
+  status: ComplaintStatus
+  created_at: string
+}
+
+export const sendComplaint = (draft: ComplaintDraft) => ml<StoredComplaint>('/complaints', { method: 'POST', body: draft })
+
+export const listComplaints = () => ml<StoredComplaint[]>('/complaints')
+
+export const setComplaintStatusRemote = (id: string, status: ComplaintStatus) =>
+  ml<StoredComplaint>(`/complaints/${id}/status`, { method: 'POST', body: { status } })

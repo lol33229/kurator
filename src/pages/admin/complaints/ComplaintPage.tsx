@@ -8,13 +8,15 @@ import partStyles from '../AdminParts.module.css'
 import { COMPLAINT_STATUSES, initials, type ComplaintStatus } from '../adminData'
 import { useUsers } from '../users/usersStore'
 import styles from './Complaint.module.css'
-import { setComplaintStatus, useComplaints } from './complaintsStore'
+import { personOf, setComplaintStatus, useComplaints, useComplaintsSync } from './complaintsStore'
 
 // Карточка жалобы: на кого, комментарий и смена статуса
 export function ComplaintPage() {
   const { id } = useParams()
+  useComplaintsSync()
   const complaint = useComplaints().find((item) => item.id === id)
-  const user = useUsers().find((item) => item.id === complaint?.userId)
+  const users = useUsers()
+  const user = complaint ? personOf(complaint, users) : undefined
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [])
 
@@ -24,7 +26,8 @@ export function ComplaintPage() {
 
   const changeStatus = (status: ComplaintStatus) => {
     setComplaintStatus(complaint.id, status)
-    setToast(status === 'Решена' ? 'Обращение закрыто' : 'Статус жалобы обновлён')
+      .then(() => setToast(status === 'Решена' ? 'Обращение закрыто' : 'Статус жалобы обновлён'))
+      .catch(() => setToast('Не получилось сменить статус'))
   }
 
   return (
@@ -36,9 +39,11 @@ export function ComplaintPage() {
           <h1 className={partStyles.title}>{title}</h1>
           <p className={partStyles.subtitle}>{complaint.reason}</p>
         </header>
-        <Link to={`/admin/users/${user.id}`} state={{ complaintId: complaint.id }} className={styles.goTo}>
-          Перейти к пользователю
-        </Link>
+        {!complaint.target && (
+          <Link to={`/admin/users/${user.id}`} state={{ complaintId: complaint.id }} className={styles.goTo}>
+            Перейти к пользователю
+          </Link>
+        )}
       </div>
 
       <div className={styles.grid}>

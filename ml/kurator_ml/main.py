@@ -13,6 +13,7 @@ from kurator_ml.backend_matching import StudentIncomplete, match_mentee, recomme
 from kurator_ml.chatbot import Chatbot
 from kurator_ml.moderation import Moderator
 from kurator_ml.recommender import Recommender
+from kurator_ml.complaints import Complaint, ComplaintRequest, Complaints, ComplaintStatusRequest
 from kurator_ml.support import (
     HandoffRequest,
     KnowledgeStore,
@@ -20,6 +21,7 @@ from kurator_ml.support import (
     SupportChat,
     SupportChats,
     TextRequest,
+    curator_key_ok,
     is_staff,
     who,
 )
@@ -53,7 +55,7 @@ app.add_middleware(
     allow_origin_regex=r"http://(([\w-]+\.)?localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET", "POST", "PUT"],
     # Authorization — токен пользователя для подбора по данным бэкенда
-    allow_headers=["Content-Type", "Authorization"],
+    allow_headers=["Content-Type", "Authorization", "X-Curator-Key"],
 )
 
 recommender = Recommender()
@@ -61,6 +63,7 @@ chatbot = Chatbot()
 moderator = Moderator()
 knowledge_store = KnowledgeStore()
 support_chats = SupportChats()
+complaints = Complaints()
 
 
 @app.get("/health", tags=["Служебное"])
@@ -129,7 +132,10 @@ def _account(authorization: str | None) -> dict:
     return _from_backend(lambda: who(_token(authorization)))
 
 
-def _staff(authorization: str | None) -> dict:
+def _staff(authorization: str | None, curator_key: str | None = None) -> dict:
+    # Локальный показ без аккаунта куратора: ключ из ML_CURATOR_KEY
+    if curator_key_ok(curator_key):
+        return {"id": "local-curator", "roles": ["curator"]}
     account = _account(authorization)
     if not is_staff(account):
         raise HTTPException(403, "Только для кураторов и администраторов")
@@ -144,9 +150,9 @@ def get_knowledge() -> KnowledgeList:
 
 
 @app.put("/knowledge", tags=["База знаний"])
-def put_knowledge(request: KnowledgeList, authorization: str | None = Header(None)) -> KnowledgeList:
+def put_knowledge(request: KnowledgeList, authorization: str | None = Header(None), x_curator_key: str | None = Header(None)) -> KnowledgeList:
     """Сохранить всю базу целиком; только куратор или администратор."""
-    _staff(authorization)
+    _staff(authorization, x_curator_key)
     items = request.items or []
     knowledge_store.put([item.model_dump() for item in items])
     return KnowledgeList(items=items)
@@ -181,18 +187,50 @@ def my_support_message(request: TextRequest, authorization: str | None = Header(
 
 
 @app.get("/support/chats", tags=["Куратор"])
-def all_support_chats(authorization: str | None = Header(None)) -> list[SupportChat]:
-    _staff(authorization)
+def all_support_chats(authorization: str | None = Header(None), x_curator_key: str | None = Header(None)) -> list[SupportChat]:
+    _staff(authorization, x_curator_key)
     return [SupportChat(**chat) for chat in support_chats.all()]
 
 
 @app.post("/support/chats/{chat_id}/messages", tags=["Куратор"])
-def curator_reply(chat_id: str, request: TextRequest, authorization: str | None = Header(None)) -> SupportChat:
-    _staff(authorization)
+def curator_reply(chat_id: str, request: TextRequest, authorization: str | None = Header(None), x_curator_key: str | None = Header(None)) -> SupportChat:
+    _staff(authorization, x_curator_key)
     return _chat(support_chats.reply(chat_id, request.text))
 
 
 @app.post("/support/chats/{chat_id}/status", tags=["Куратор"])
-def support_status(chat_id: str, request: StatusRequest, authorization: str | None = Header(None)) -> SupportChat:
-    _staff(authorization)
+def support_status(chat_id: str, request: StatusRequest, authorization: str | None = Header(None), x_curator_key: str | None = Header(None)) -> SupportChat:
+    _staff(authorization, x_curator_key)
     return _chat(support_chats.set_status(chat_id, request.status))
+
+
+# ---------- Жалобы ----------
+
+
+@app.post("/complaints", tags=["Жалобы"])
+def send_complaint(request: ComplaintRequest, authorization: str | None = Header(None)) -> Complaint:
+    """Жалоба из чата; собеседник не узнает, кто её отправил."""
+    account = _account(authorization)
+    if request.target_id == account["id"]:
+        raise HTTPException(400, "Нельзя пожаловаться на себя")
+    return Complaint(**complaints.add(account["id"], request))
+
+
+@app.get("/complaints", tags=["Жалобы"])
+def all_complaints(authorization: str | None = Header(None), x_curator_key: str | None = Header(None)) -> list[Complaint]:
+    _staff(authorization, x_curator_key)
+    return [Complaint(**item) for item in complaints.all()]
+
+
+@app.post("/complaints/{complaint_id}/status", tags=["Жалобы"])
+def complaint_status(
+    complaint_id: str,
+    request: ComplaintStatusRequest,
+    authorization: str | None = Header(None),
+    x_curator_key: str | None = Header(None),
+) -> Complaint:
+    _staff(authorization, x_curator_key)
+    item = complaints.set_status(complaint_id, request.status)
+    if item is None:
+        raise HTTPException(404, "Жалоба не найдена")
+    return Complaint(**item)

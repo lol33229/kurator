@@ -109,9 +109,17 @@ export function MessagesPage() {
     setToast('Приглашение отправлено')
   }
 
-  const complain = () => {
+  const complain = (reason: string, comment: string) => {
     setDialog(null)
-    setToast('Жалоба отправлена. Мы рассмотрим её в течение 24 часов')
+    const done = 'Жалоба отправлена. Мы рассмотрим её в течение 24 часов'
+    if (!backend.chats || !active) {
+      setToast(done)
+      return
+    }
+    backend
+      .complain(active.id, active.name, reason, comment)
+      .then(() => setToast(done))
+      .catch(() => setToast('Не получилось отправить жалобу. Попробуйте ещё раз'))
   }
 
   const remove = () => {
@@ -172,7 +180,9 @@ export function MessagesPage() {
                   </li>
                 )
               })}
-              {visible.length === 0 && <li className={styles.noChats}>Чатов не найдено</li>}
+              {visible.length === 0 && (
+                <li className={styles.noChats}>{backend.loading ? 'Загружаем чаты…' : 'Чатов не найдено'}</li>
+              )}
             </ul>
           </aside>
 
@@ -195,8 +205,8 @@ export function MessagesPage() {
               <span className={styles.emptyIcon} aria-hidden="true">
                 💬
               </span>
-              <h2 className={styles.emptyTitle}>Выберите чат</h2>
-              <p className={styles.emptyText}>
+              <h2 className={styles.emptyTitle}>{backend.loading ? 'Загружаем переписку…' : 'Выберите чат'}</h2>
+              <p className={styles.emptyText} hidden={backend.loading}>
                 Здесь появится переписка с вашими наставниками.
                 <br />
                 Найти нового наставника можно в разделе <Link to="/mentors">Менторы</Link>.

@@ -4,6 +4,7 @@ import { MENTOR } from '@/pages/mentor/data'
 import { STUDENT } from '@/pages/student/data'
 import { getSession } from '@/shared/api/backend'
 import { emailName, getMenteeProfile, getMyMentorProfile, shortName } from '@/shared/api/mentoring'
+import { CURATOR_KEY } from '@/shared/api/support'
 import { avatarFor } from '@/shared/lib/avatar'
 
 export type CurrentUser = {
@@ -22,6 +23,8 @@ export type CurrentUser = {
 // Роль из аккаунта; null — не вошли
 // Куратор или администратор: им доступны диалоги и база знаний в ML-сервисе
 export function isStaffSession() {
+  // Локальный ключ куратора открывает очередь и без такого аккаунта
+  if (CURATOR_KEY) return true
   const roles = getSession()?.account.roles ?? []
   return roles.some((role) => /admin|curator/i.test(role))
 }
@@ -82,6 +85,15 @@ export function useCurrentUser(demoMentor = false): CurrentUser {
 
   if (!loggedIn) return demoUser(demoMentor)
   return loaded ?? cache.get(cacheKey()) ?? fromSession()
+}
+
+// Короткое имя вошедшего; если профиль не загрузился — часть почты
+export async function currentUserName() {
+  const cached = cache.get(cacheKey())
+  if (cached) return cached.shortName
+  return loadUser()
+    .then((user) => user.shortName || fromSession().shortName)
+    .catch(() => fromSession().shortName)
 }
 
 // После сохранения профиля шапка должна показать новое имя и фото

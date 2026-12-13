@@ -78,3 +78,45 @@ def test_second_handoff_reopens_same_chat():
     second = client.post("/support/chats/me/handoff", json=HANDOFF, headers=USER).json()
     assert second["id"] == first["id"]
     assert second["status"] == "Ждёт оператора"
+
+
+def test_curator_key_opens_queue(monkeypatch):
+    client.post("/support/chats/me/handoff", json=HANDOFF, headers=USER)
+    # Без настроенного ключа заголовок ничего не даёт
+    assert client.get("/support/chats", headers={"X-Curator-Key": "secret"}).status_code == 401
+    monkeypatch.setenv("ML_CURATOR_KEY", "secret")
+    assert client.get("/support/chats", headers={"X-Curator-Key": "wrong"}).status_code == 401
+    chats = client.get("/support/chats", headers={"X-Curator-Key": "secret"}).json()
+    assert len(chats) == 1
+    reply = client.post(f"/support/chats/{chats[0]['id']}/messages", json={"text": "Помогу"}, headers={"X-Curator-Key": "secret"})
+    assert reply.status_code == 200
+
+
+COMPLAINT = {
+    "target_id": "mentor-9",
+    "target_name": "Илья Власов",
+    "target_role": "Ментор",
+    "from_name": "Дарья О.",
+    "from_role": "Менти",
+    "reason": "Грубость",
+    "comment": "Отвечает резко",
+}
+
+
+def test_complaint_flow():
+    sent = client.post("/complaints", json=COMPLAINT, headers=USER)
+    assert sent.status_code == 200
+    assert sent.json()["number"] == 1 and sent.json()["from_id"] == "user-1"
+    # Список видит только куратор
+    assert client.get("/complaints", headers=USER).status_code == 403
+    listed = client.get("/complaints", headers=CURATOR).json()
+    assert [item["status"] for item in listed] == ["Новая"]
+    done = client.post(f"/complaints/{listed[0]['id']}/status", json={"status": "Решена"}, headers=CURATOR)
+    assert done.json()["status"] == "Решена"
+    second = client.post("/complaints", json=COMPLAINT, headers=USER).json()
+    assert second["number"] == 2
+
+
+def test_cannot_complain_about_self():
+    own = COMPLAINT | {"target_id": "user-1"}
+    assert client.post("/complaints", json=own, headers=USER).status_code == 400

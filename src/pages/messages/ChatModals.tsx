@@ -226,7 +226,7 @@ const REASONS = [
   'Другое',
 ]
 
-export function ComplaintModal({ onSubmit, onClose }: { onSubmit: () => void; onClose: () => void }) {
+export function ComplaintModal({ onSubmit, onClose }: { onSubmit: (reason: string, comment: string) => void; onClose: () => void }) {
   const id = useId()
   const [reason, setReason] = useState('')
   const [comment, setComment] = useState('')
@@ -237,7 +237,7 @@ export function ComplaintModal({ onSubmit, onClose }: { onSubmit: () => void; on
       subtitle="Жалоба анонимна — собеседник не узнает, кто её отправил."
       submitLabel="Отправить жалобу"
       canSubmit={reason !== ''}
-      onSubmit={onSubmit}
+      onSubmit={() => onSubmit(reason, comment.trim())}
       onClose={onClose}
     >
       <fieldset className={styles.reasons}>
