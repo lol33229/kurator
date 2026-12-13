@@ -8,6 +8,10 @@ from kurator_ml.recommender import MODEL_VERSION, Recommender
 from kurator_ml.schemas import RecommendationRequest, RecommendationResponse, StudentProfile
 
 
+# Общие потоки: в каждом живёт открытое соединение с бэкендом
+_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="backend")
+
+
 class StudentIncomplete(Exception):
     """В анкете менти нет навыков или задач, которые знает подбор."""
 
@@ -23,11 +27,10 @@ def _rank(recommender: Recommender, student: StudentProfile, mentors: list, limi
 
 def recommend_for_me(recommender: Recommender, token: str) -> RecommendationResponse:
     """Совместимость вошедшего менти со всеми менторами."""
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        profile = pool.submit(backend_client.get, "/me/mentee-profile", token)
-        mentors = pool.submit(backend_client.list_mentors, token)
-        student = student_from_profile(profile.result())
-        cards = mentors.result()
+    profile = _pool.submit(backend_client.get, "/me/mentee-profile", token)
+    mentors = _pool.submit(backend_client.list_mentors, token)
+    student = student_from_profile(profile.result())
+    cards = mentors.result()
     if student is None:
         raise StudentIncomplete
     return _rank(recommender, student, cards, limit=100)
@@ -35,12 +38,11 @@ def recommend_for_me(recommender: Recommender, token: str) -> RecommendationResp
 
 def match_mentee(recommender: Recommender, token: str, mentee_id: str) -> RecommendationResponse:
     """Совместимость вошедшего ментора с одним менти (заявка, свой менти)."""
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        me = pool.submit(backend_client.get, "/me/mentor-profile", token)
-        card = pool.submit(backend_client.get, f"/mentees/{mentee_id}", token)
-        # В своей анкете у ментора только id справочников, названия есть в публичной карточке
-        mentor = backend_client.get(f"/mentors/{me.result()['userId']}", token)
-        student = student_from_card(card.result())
+    me = _pool.submit(backend_client.get, "/me/mentor-profile", token)
+    card = _pool.submit(backend_client.get, f"/mentees/{mentee_id}", token)
+    # В своей анкете у ментора только id справочников, названия есть в публичной карточке
+    mentor = backend_client.get(f"/mentors/{me.result()['userId']}", token)
+    student = student_from_card(card.result())
     if student is None:
         raise StudentIncomplete
     return _rank(recommender, student, [mentor], limit=1)
