@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { LandingWithModal } from '@/pages/landing/LandingWithModal'
 import { ApiError, BackendUnavailable, confirmRegistration, login, resendCode } from '@/shared/api/backend'
+import { secondsLabel } from '@/shared/lib/seconds'
 import formStyles from '@/shared/ui/AuthForm/AuthForm.module.css'
 import styles from './ConfirmEmail.module.css'
 import { takeSignup } from './pendingSignup'
@@ -16,15 +17,6 @@ function confirmError(error: unknown) {
   if (error instanceof ApiError && (error.status === 404 || error.status === 410)) return 'Код устарел — запросите новый'
   if (error instanceof ApiError) return 'Неверный код'
   return 'Не получилось проверить код. Попробуйте ещё раз'
-}
-
-function secondsLabel(seconds: number) {
-  const lastTwo = seconds % 100
-  const last = seconds % 10
-  if (lastTwo >= 11 && lastTwo <= 14) return `${seconds} секунд`
-  if (last === 1) return `${seconds} секунду`
-  if (last >= 2 && last <= 4) return `${seconds} секунды`
-  return `${seconds} секунд`
 }
 
 export function ConfirmEmailPage() {

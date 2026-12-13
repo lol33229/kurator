@@ -1,4 +1,4 @@
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { LandingWithModal } from '@/pages/landing/LandingWithModal'
 import { ApiError, BackendUnavailable, homeFor, login } from '@/shared/api/backend'
 import { LoginForm, type LoginValues } from './LoginForm'
@@ -13,6 +13,8 @@ function loginError(error: unknown) {
 
 export function LoginPage() {
   const navigate = useNavigate()
+  // Пришли после смены пароля: подставляем почту и говорим, что всё получилось
+  const state = useLocation().state as { email?: string; passwordReset?: boolean } | null
 
   const submit = async ({ email, password }: LoginValues) => {
     try {
@@ -27,7 +29,14 @@ export function LoginPage() {
 
   return (
     <LandingWithModal className={styles.dialog}>
-      {(titleId) => <LoginForm titleId={titleId} onSubmit={submit} />}
+      {(titleId) => (
+        <LoginForm
+          titleId={titleId}
+          initialEmail={state?.email}
+          notice={state?.passwordReset ? 'Пароль изменён — войдите с новым паролем' : undefined}
+          onSubmit={submit}
+        />
+      )}
     </LandingWithModal>
   )
 }

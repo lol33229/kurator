@@ -156,6 +156,16 @@ export const confirmRegistration = (verificationId: string, code: string) =>
 export const resendCode = (verificationId: string) =>
   api<VerificationTicket>(`/accounts/${verificationId}/resend`, { method: 'POST', auth: false })
 
+// Восстановление пароля: код приходит на почту, с ним задаём новый пароль
+export const requestPasswordReset = (email: string) =>
+  api<VerificationTicket>('/password-resets', { method: 'POST', body: { email }, auth: false })
+
+export const resendPasswordReset = (verificationId: string) =>
+  api<VerificationTicket>(`/password-resets/${verificationId}/resend`, { method: 'POST', auth: false })
+
+export const confirmPasswordReset = (verificationId: string, code: string, newPassword: string) =>
+  api<void>(`/password-resets/${verificationId}/confirm`, { method: 'POST', body: { code, newPassword }, auth: false })
+
 export async function login(email: string, password: string): Promise<Account> {
   const pair = await api<TokenPair>('/session', { method: 'POST', body: { email, password }, auth: false })
   saveSession({ accessToken: pair.accessToken, refreshToken: pair.refreshToken, account: pair.account })

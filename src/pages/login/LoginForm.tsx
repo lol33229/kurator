@@ -25,12 +25,16 @@ function validate({ email, password }: LoginValues): LoginErrors {
 
 type LoginFormProps = {
   titleId: string
+  // Почта, с которой пришли (после смены пароля)
+  initialEmail?: string
+  // Строка над формой, например «Пароль изменён»
+  notice?: string
   // Ошибка сервера для показа под формой или ничего
   onSubmit: (values: LoginValues) => Promise<string | void> | void
 }
 
-export function LoginForm({ titleId, onSubmit }: LoginFormProps) {
-  const [values, setValues] = useState<LoginValues>({ email: '', password: '' })
+export function LoginForm({ titleId, initialEmail = '', notice, onSubmit }: LoginFormProps) {
+  const [values, setValues] = useState<LoginValues>({ email: initialEmail, password: '' })
   const [submitted, setSubmitted] = useState(false)
   const [pending, setPending] = useState(false)
   const [serverError, setServerError] = useState<string>()
@@ -57,6 +61,11 @@ export function LoginForm({ titleId, onSubmit }: LoginFormProps) {
       <h2 id={titleId} className={formStyles.title}>
         Вход
       </h2>
+      {notice && (
+        <p className={formStyles.notice} role="status">
+          {notice}
+        </p>
+      )}
       <form className={formStyles.form} onSubmit={handleSubmit} noValidate>
         <TextField
           className={formStyles.field}

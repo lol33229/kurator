@@ -1,6 +1,7 @@
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export const MIN_PASSWORD_LENGTH = 8
+// Как требует бэкенд при регистрации и смене пароля
+export const MIN_PASSWORD_LENGTH = 12
 
 export function validateEmail(email: string): string | undefined {
   if (!email.trim()) return 'Введите email'

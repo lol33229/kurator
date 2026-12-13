@@ -29,7 +29,6 @@ import { NotificationsPage } from '@/pages/notifications/NotificationsPage'
 import { OnboardingPage } from '@/pages/onboarding/OnboardingPage'
 import { NewPasswordPage } from '@/pages/password-reset/NewPasswordPage'
 import { ResetRequestPage } from '@/pages/password-reset/ResetRequestPage'
-import { ResetSentPage } from '@/pages/password-reset/ResetSentPage'
 import { ConfirmEmailPage } from '@/pages/register/ConfirmEmailPage'
 import { RegisterPage } from '@/pages/register/RegisterPage'
 import { SettingsPage } from '@/pages/settings/SettingsPage'
@@ -44,7 +43,8 @@ export const router = createBrowserRouter([
       { path: '/', element: <LandingPage /> },
       { path: '/login', element: <LoginPage /> },
       { path: '/password-reset', element: <ResetRequestPage /> },
-      { path: '/password-reset/sent', element: <ResetSentPage /> },
+      // Раньше здесь было «письмо отправлено»; теперь код вводится на следующем шаге
+      { path: '/password-reset/sent', element: <Navigate to="/password-reset" replace /> },
       { path: '/password-reset/new', element: <NewPasswordPage /> },
       { path: '/register', element: <RegisterPage /> },
       { path: '/register/confirm', element: <ConfirmEmailPage /> },

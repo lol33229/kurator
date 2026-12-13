@@ -73,3 +73,14 @@
     font-size: 28px;
   }
 }
+
+/* Сообщение над формой: «Пароль изменён» */
+.notice {
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border-radius: 12px;
+  background: #ddf2e8;
+  color: #2e7d5b;
+  font-size: 14px;
+  text-align: center;
+}

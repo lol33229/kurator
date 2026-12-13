@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { useCurrentUser } from '@/pages/account/currentUser'
 import { LandingFooter } from '@/pages/landing/LandingFooter'
 import landingStyles from '@/pages/landing/LandingPage.module.css'
-import { getSession, logout } from '@/shared/api/backend'
+import { getSession, logout, requestPasswordReset } from '@/shared/api/backend'
 import { Toast } from '@/shared/ui/Toast/Toast'
 import { AppHeader } from '@/pages/account/AppHeader'
 import { AccountForm, type Account } from './AccountForm'
@@ -69,6 +69,18 @@ export function SettingsPage() {
   const [toast, setToast] = useState<string | null>(null)
   const hideToast = useCallback(() => setToast(null), [])
   const allOn = topics.some((topic) => topic.on)
+  const [sendingCode, setSendingCode] = useState(false)
+
+  // Код уходит на почту аккаунта, дальше — тот же экран, что при восстановлении
+  const changePassword = () => {
+    setSendingCode(true)
+    requestPasswordReset(user.email)
+      .then((ticket) => navigate('/password-reset/new', { state: { email: user.email, ticket } }))
+      .catch(() => {
+        setSendingCode(false)
+        setToast('Не получилось отправить код, попробуйте ещё раз')
+      })
+  }
 
   useEffect(() => {
     try {
@@ -163,11 +175,16 @@ export function SettingsPage() {
                 {editing
                   ? 'Измените почту или пароль. Для подтверждения введите текущий пароль.'
                   : user.loggedIn
-                    ? 'Данные для входа в аккаунт. Сменить почту и пароль пока нельзя.'
+                    ? 'Данные для входа в аккаунт. Пароль меняется по коду из письма, почту сменить пока нельзя.'
                     : 'Данные для входа в аккаунт.'}
               </p>
             </div>
-            {/* Смены почты и пароля на бэкенде пока нет */}
+            {/* Вошедший меняет пароль по коду из письма; смены почты на бэкенде нет */}
+            {!editing && user.loggedIn && (
+              <button type="button" className={styles.edit} disabled={sendingCode} onClick={changePassword}>
+                {sendingCode ? 'Отправляем код…' : 'Сменить пароль'}
+              </button>
+            )}
             {!editing && !user.loggedIn && (
               <button type="button" className={styles.edit} onClick={() => setEditing(true)}>
                 Изменить
